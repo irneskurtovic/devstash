@@ -13,15 +13,15 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Devstash",
-  description: "Devstash",
+  title: "DevStash",
+  description: "A developer knowledge hub for snippets, commands, prompts, notes, files, images and links.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="en"
-      className={`${geistSans.variable} ${geistMono.variable}`}
+      className={`dark ${geistSans.variable} ${geistMono.variable} antialiased`}
     >
       <body>{children}</body>
     </html>
