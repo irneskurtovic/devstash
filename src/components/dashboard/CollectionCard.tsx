@@ -3,16 +3,16 @@ import { Star } from "lucide-react";
 
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { getItemTypeStyle } from "@/lib/item-type-styles";
-import type { MockCollection, MockItemType } from "@/lib/mock-data";
 import { cn } from "@/lib/utils";
+import type { CollectionSummary } from "@/types/collection";
 
 interface CollectionCardProps {
-  collection: MockCollection;
-  // Types in the collection, most common first; the first one sets the accent color.
-  types: MockItemType[];
+  // `types` is most common first; the first one sets the accent color.
+  collection: CollectionSummary;
 }
 
-export function CollectionCard({ collection, types }: CollectionCardProps) {
+export function CollectionCard({ collection }: CollectionCardProps) {
+  const { types } = collection;
   const accent = getItemTypeStyle(types[0]?.icon);
 
   return (
@@ -25,10 +25,14 @@ export function CollectionCard({ collection, types }: CollectionCardProps) {
               <Star className="size-4 shrink-0 fill-yellow-400 text-yellow-400" aria-label="Favorite" />
             )}
           </CardTitle>
-          <CardDescription>{collection.itemCount} items</CardDescription>
+          <CardDescription>
+            {collection.itemCount} {collection.itemCount === 1 ? "item" : "items"}
+          </CardDescription>
         </CardHeader>
         <CardContent className="space-y-3">
-          <p className="line-clamp-2 text-sm text-muted-foreground">{collection.description}</p>
+          {collection.description && (
+            <p className="line-clamp-2 text-sm text-muted-foreground">{collection.description}</p>
+          )}
           <div className="flex gap-2">
             {types.map((type) => {
               const { icon: Icon, textClass } = getItemTypeStyle(type.icon);
