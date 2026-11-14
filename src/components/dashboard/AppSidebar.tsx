@@ -1,35 +1,22 @@
 "use client";
 
+import type { ReactNode } from "react";
 import Link from "next/link";
 import { Layers } from "lucide-react";
 
-import { SidebarCollections } from "@/components/dashboard/SidebarCollections";
 import { SidebarUser } from "@/components/dashboard/SidebarUser";
 import {
   Sidebar,
   SidebarContent,
   SidebarFooter,
-  SidebarGroup,
-  SidebarGroupContent,
-  SidebarGroupLabel,
   SidebarHeader,
   SidebarMenu,
-  SidebarMenuBadge,
   SidebarMenuButton,
   SidebarMenuItem,
   SidebarRail,
-  SidebarSeparator,
   SidebarTrigger,
-  useSidebar,
 } from "@/components/ui/sidebar";
-import { sortCollectionsByActivity } from "@/lib/collections";
-import { getItemTypeStyle } from "@/lib/item-type-styles";
-import { collections, currentUser, itemTypes, items } from "@/lib/mock-data";
-
-const favoriteCollections = collections.filter((c) => c.isFavorite);
-const recentCollections = sortCollectionsByActivity(collections, items)
-  .filter((c) => !c.isFavorite)
-  .slice(0, 5);
+import { currentUser } from "@/lib/mock-data";
 
 function SidebarBrand() {
   return (
@@ -46,39 +33,8 @@ function SidebarBrand() {
   );
 }
 
-function TypesGroup({ onNavigate }: { onNavigate: () => void }) {
-  return (
-    <SidebarGroup>
-      <SidebarGroupLabel>Types</SidebarGroupLabel>
-      <SidebarGroupContent>
-        <SidebarMenu>
-          {itemTypes.map((type) => {
-            const { icon: Icon, textClass } = getItemTypeStyle(type.icon);
-            const label = `${type.name}s`;
-            return (
-              <SidebarMenuItem key={type.id}>
-                <SidebarMenuButton
-                  tooltip={label}
-                  render={<Link href={`/items/${type.slug}`} />}
-                  onClick={onNavigate}
-                >
-                  <Icon className={textClass} />
-                  <span>{label}</span>
-                </SidebarMenuButton>
-                <SidebarMenuBadge>{type.itemCount}</SidebarMenuBadge>
-              </SidebarMenuItem>
-            );
-          })}
-        </SidebarMenu>
-      </SidebarGroupContent>
-    </SidebarGroup>
-  );
-}
-
-export function AppSidebar() {
-  const { setOpenMobile } = useSidebar();
-  const closeMobile = () => setOpenMobile(false);
-
+// `children` holds the server-rendered sidebar sections (types, collections).
+export function AppSidebar({ children }: { children: ReactNode }) {
   return (
     <Sidebar collapsible="icon">
       <SidebarHeader>
@@ -90,11 +46,7 @@ export function AppSidebar() {
           <SidebarTrigger />
         </div>
       </SidebarHeader>
-      <SidebarContent>
-        <TypesGroup onNavigate={closeMobile} />
-        <SidebarSeparator className="mx-0" />
-        <SidebarCollections favorites={favoriteCollections} recent={recentCollections} />
-      </SidebarContent>
+      <SidebarContent>{children}</SidebarContent>
       <SidebarFooter className="border-t">
         <SidebarUser user={currentUser} />
       </SidebarFooter>
