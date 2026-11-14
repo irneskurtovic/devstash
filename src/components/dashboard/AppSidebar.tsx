@@ -22,12 +22,14 @@ import {
   SidebarTrigger,
   useSidebar,
 } from "@/components/ui/sidebar";
-import { getRecentCollections } from "@/lib/collections";
-import { DEFAULT_ITEM_TYPE_STYLE, ITEM_TYPE_STYLES } from "@/lib/item-type-styles";
+import { sortCollectionsByActivity } from "@/lib/collections";
+import { getItemTypeStyle } from "@/lib/item-type-styles";
 import { collections, currentUser, itemTypes, items } from "@/lib/mock-data";
 
 const favoriteCollections = collections.filter((c) => c.isFavorite);
-const recentCollections = getRecentCollections(collections, items);
+const recentCollections = sortCollectionsByActivity(collections, items)
+  .filter((c) => !c.isFavorite)
+  .slice(0, 5);
 
 function SidebarBrand() {
   return (
@@ -51,7 +53,7 @@ function TypesGroup({ onNavigate }: { onNavigate: () => void }) {
       <SidebarGroupContent>
         <SidebarMenu>
           {itemTypes.map((type) => {
-            const { icon: Icon, textClass } = ITEM_TYPE_STYLES[type.icon] ?? DEFAULT_ITEM_TYPE_STYLE;
+            const { icon: Icon, textClass } = getItemTypeStyle(type.icon);
             const label = `${type.name}s`;
             return (
               <SidebarMenuItem key={type.id}>
