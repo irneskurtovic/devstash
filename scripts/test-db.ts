@@ -1,7 +1,8 @@
-// Read-only database check: connection, migrations, tables, row counts and system item types.
+// Read-only database check: connection, migrations, row counts, system item types and seeded demo data.
 // Run with: npm run db:test
 import "dotenv/config"; // Prisma 7 does not load .env on its own.
 import { PrismaNeon } from "@prisma/adapter-neon";
+import bcrypt from "bcryptjs";
 
 import { PrismaClient } from "../src/generated/prisma/client";
 
@@ -12,6 +13,9 @@ if (!connectionString) {
 }
 
 const prisma = new PrismaClient({ adapter: new PrismaNeon({ connectionString }) });
+
+const DEMO_EMAIL = "demo@devstash.io";
+const DEMO_PASSWORD = "12345678";
 
 async function checkConnection() {
   const [{ version }] = await prisma.$queryRaw<{ version: string }[]>`SELECT version()`;
@@ -57,11 +61,71 @@ async function checkSystemItemTypes() {
   if (types.length === 0) console.log("  None found. Run: npx prisma db seed");
 }
 
+async function checkDemoUser() {
+  const user = await prisma.user.findUnique({ where: { email: DEMO_EMAIL } });
+  if (!user) {
+    console.log(`\n✖ Demo user ${DEMO_EMAIL} not found. Run: npx prisma db seed`);
+    return null;
+  }
+  const passwordOk = user.password ? await bcrypt.compare(DEMO_PASSWORD, user.password) : false;
+  console.log(`\n✔ Demo user: ${user.name} <${user.email}>`);
+  console.log(`  Pro: ${user.isPro}  Email verified: ${user.emailVerified?.toISOString() ?? "no"}`);
+  console.log(`  Password "${DEMO_PASSWORD}" matches hash: ${passwordOk ? "✔" : "✖"}`);
+  if (!passwordOk) throw new Error("Demo user password hash does not match");
+  return user.id;
+}
+
+function formatItemFlags(item: { isFavorite: boolean; isPinned: boolean; lastUsedAt: Date | null }) {
+  const flags: string[] = [];
+  if (item.isPinned) flags.push("pinned");
+  if (item.isFavorite) flags.push("favorite");
+  if (item.lastUsedAt) flags.push(`used ${item.lastUsedAt.toISOString().slice(0, 16).replace("T", " ")}`);
+  return flags.length ? ` (${flags.join(", ")})` : "";
+}
+
+async function checkDemoCollections(userId: string) {
+  const collections = await prisma.collection.findMany({
+    where: { userId },
+    orderBy: { createdAt: "asc" },
+    include: {
+      items: {
+        orderBy: { addedAt: "asc" },
+        include: { item: { include: { itemType: true, tags: { include: { tag: true } } } } },
+      },
+    },
+  });
+  console.log(`\n✔ Demo collections: ${collections.length}`);
+  for (const c of collections) {
+    console.log(`\n  ${c.name}${c.isFavorite ? " ★" : ""} — ${c.description ?? ""} [${c.items.length} items]`);
+    for (const { item } of c.items) {
+      const preview = item.url ?? item.content?.split("\n")[0] ?? "";
+      const tags = item.tags.map((t) => `#${t.tag.name}`).join(" ");
+      console.log(`    ${item.itemType.name.padEnd(8)} ${item.title}${formatItemFlags(item)}`);
+      console.log(`             ${preview}  ${tags}`);
+    }
+  }
+}
+
+async function checkDemoSummary(userId: string) {
+  const [items, pinned, favorites, tags] = await Promise.all([
+    prisma.item.count({ where: { userId } }),
+    prisma.item.count({ where: { userId, isPinned: true } }),
+    prisma.item.count({ where: { userId, isFavorite: true } }),
+    prisma.tag.count({ where: { userId } }),
+  ]);
+  console.log(`\n✔ Demo totals: ${items} items, ${pinned} pinned, ${favorites} favorite, ${tags} tags`);
+}
+
 async function main() {
   await checkConnection();
   await checkMigrations();
   await checkRowCounts();
   await checkSystemItemTypes();
+  const demoUserId = await checkDemoUser();
+  if (demoUserId) {
+    await checkDemoCollections(demoUserId);
+    await checkDemoSummary(demoUserId);
+  }
   console.log("\nDatabase test passed.");
 }
 
