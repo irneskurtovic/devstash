@@ -1,9 +1,10 @@
 import "server-only";
 
 import type { Prisma } from "@/generated/prisma/client";
+import { SYSTEM_ITEM_TYPES } from "@/lib/constants/item-types";
 import { prisma } from "@/lib/prisma";
 import { DEMO_USER_EMAIL } from "@/lib/db/current-user";
-import type { ItemStats, ItemSummary } from "@/types/item";
+import type { ItemStats, ItemSummary, SidebarItemType } from "@/types/item";
 
 const userScope = { user: { email: DEMO_USER_EMAIL } } satisfies Prisma.ItemWhereInput;
 
@@ -56,4 +57,24 @@ export async function getItemStats(): Promise<ItemStats> {
     prisma.item.count({ where: { ...userScope, isFavorite: true } }),
   ]);
   return { total, favorites };
+}
+
+const SYSTEM_TYPE_ORDER: readonly string[] = SYSTEM_ITEM_TYPES.map((type) => type.name);
+
+// System item types in their canonical order, with the user's item count for each.
+export async function getSidebarItemTypes(): Promise<SidebarItemType[]> {
+  const types = await prisma.itemType.findMany({
+    where: { isSystem: true },
+    select: {
+      id: true,
+      name: true,
+      icon: true,
+      color: true,
+      _count: { select: { items: { where: userScope } } },
+    },
+  });
+
+  return types
+    .sort((a, b) => SYSTEM_TYPE_ORDER.indexOf(a.name) - SYSTEM_TYPE_ORDER.indexOf(b.name))
+    .map(({ _count, ...type }) => ({ ...type, slug: `${type.name}s`, itemCount: _count.items }));
 }

@@ -15,11 +15,13 @@ import {
   SidebarMenuSubItem,
   useSidebar,
 } from "@/components/ui/sidebar";
-import type { MockCollection } from "@/lib/mock-data";
+import { getItemTypeStyle } from "@/lib/item-type-styles";
+import { cn } from "@/lib/utils";
+import type { CollectionSummary } from "@/types/collection";
 
 interface CollectionListProps {
   label: string;
-  collections: MockCollection[];
+  collections: CollectionSummary[];
   onNavigate: () => void;
 }
 
@@ -37,6 +39,12 @@ function CollectionList({ label, collections, onNavigate }: CollectionListProps)
             render={<Link href={`/collections/${collection.id}`} />}
             onClick={onNavigate}
           >
+            {!collection.isFavorite && (
+              <span
+                className={cn("size-2 shrink-0 rounded-full", getItemTypeStyle(collection.types[0]?.icon).dotClass)}
+                aria-hidden
+              />
+            )}
             <span className="flex-1 truncate">{collection.name}</span>
             {collection.isFavorite ? (
               <Star className="size-3.5 fill-yellow-400 text-yellow-400" aria-label="Favorite" />
@@ -51,8 +59,8 @@ function CollectionList({ label, collections, onNavigate }: CollectionListProps)
 }
 
 interface SidebarCollectionsProps {
-  favorites: MockCollection[];
-  recent: MockCollection[];
+  favorites: CollectionSummary[];
+  recent: CollectionSummary[];
 }
 
 export function SidebarCollections({ favorites, recent }: SidebarCollectionsProps) {
@@ -83,6 +91,15 @@ export function SidebarCollections({ favorites, recent }: SidebarCollectionsProp
             <SidebarMenuSub>
               <CollectionList label="Favorites" collections={favorites} onNavigate={closeMobile} />
               <CollectionList label="Recent" collections={recent} onNavigate={closeMobile} />
+              <SidebarMenuSubItem className="pt-1">
+                <SidebarMenuSubButton
+                  render={<Link href="/collections" />}
+                  onClick={closeMobile}
+                  className="text-sidebar-foreground/70"
+                >
+                  <span>View all collections</span>
+                </SidebarMenuSubButton>
+              </SidebarMenuSubItem>
             </SidebarMenuSub>
           </CollapsibleContent>
         </Collapsible>

@@ -2,7 +2,12 @@ import "server-only";
 
 import { prisma } from "@/lib/prisma";
 import { DEMO_USER_EMAIL } from "@/lib/db/current-user";
-import type { CollectionItemType, CollectionStats, CollectionSummary } from "@/types/collection";
+import type {
+  CollectionItemType,
+  CollectionStats,
+  CollectionSummary,
+  SidebarCollections,
+} from "@/types/collection";
 
 const userScope = { user: { email: DEMO_USER_EMAIL } };
 
@@ -28,8 +33,8 @@ function lastActivity(rows: CollectionItemRow[], updatedAt: Date): number {
   return rows.reduce((latest, { item }) => Math.max(latest, item.lastUsedAt?.getTime() ?? 0), updatedAt.getTime());
 }
 
-// Most recently used collections with their item types.
-export async function getRecentCollections(limit: number): Promise<CollectionSummary[]> {
+// All collections, most recently used first, with their item types.
+async function getCollectionsByActivity(): Promise<CollectionSummary[]> {
   const collections = await prisma.collection.findMany({
     where: userScope,
     select: {
@@ -54,7 +59,6 @@ export async function getRecentCollections(limit: number): Promise<CollectionSum
   return collections
     .map((collection) => ({ collection, activity: lastActivity(collection.items, collection.updatedAt) }))
     .sort((a, b) => b.activity - a.activity)
-    .slice(0, limit)
     .map(({ collection }) => ({
       id: collection.id,
       name: collection.name,
@@ -63,6 +67,20 @@ export async function getRecentCollections(limit: number): Promise<CollectionSum
       itemCount: collection.items.length,
       types: rankTypes(collection.items),
     }));
+}
+
+export async function getRecentCollections(limit: number): Promise<CollectionSummary[]> {
+  const collections = await getCollectionsByActivity();
+  return collections.slice(0, limit);
+}
+
+// Favorites plus the most recently used non-favorites, both ordered by activity.
+export async function getSidebarCollections(recentLimit: number): Promise<SidebarCollections> {
+  const collections = await getCollectionsByActivity();
+  return {
+    favorites: collections.filter((c) => c.isFavorite),
+    recent: collections.filter((c) => !c.isFavorite).slice(0, recentLimit),
+  };
 }
 
 export async function getCollectionStats(): Promise<CollectionStats> {
