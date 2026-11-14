@@ -8,20 +8,20 @@ import { ItemCard } from "@/components/dashboard/ItemCard";
 import { StatsCards } from "@/components/dashboard/StatsCards";
 import { Skeleton } from "@/components/ui/skeleton";
 import { getCollectionStats, getRecentCollections } from "@/lib/db/collections";
-import { getPinnedItems, getRecentItems } from "@/lib/items";
-import { itemTypes, items } from "@/lib/mock-data";
+import { getItemStats, getPinnedItems, getRecentItems } from "@/lib/db/items";
+import type { ItemSummary } from "@/types/item";
 
 const RECENT_COLLECTIONS_LIMIT = 6;
+const RECENT_ITEMS_LIMIT = 10;
 
 async function DashboardStats() {
   await connection();
-  const collectionStats = await getCollectionStats();
+  const [itemStats, collectionStats] = await Promise.all([getItemStats(), getCollectionStats()]);
 
-  // Item stats still come from mock data until items are moved to the database.
   const stats = {
-    items: items.length,
+    items: itemStats.total,
     collections: collectionStats.total,
-    favoriteItems: items.filter((item) => item.isFavorite).length,
+    favoriteItems: itemStats.favorites,
     favoriteCollections: collectionStats.favorites,
   };
 
@@ -65,11 +65,53 @@ function CollectionsSkeleton() {
   );
 }
 
-export default function DashboardPage() {
-  const typesById = new Map(itemTypes.map((type) => [type.id, type]));
-  const pinnedItems = getPinnedItems(items);
-  const recentItems = getRecentItems(items);
+function ItemList({ items }: { items: ItemSummary[] }) {
+  return (
+    <div className="space-y-3">
+      {items.map((item) => (
+        <ItemCard key={item.id} item={item} />
+      ))}
+    </div>
+  );
+}
 
+// Pinned and recent items load together so the Pinned section can't pop in above already-rendered recent items.
+async function DashboardItems() {
+  await connection();
+  const [pinnedItems, recentItems] = await Promise.all([getPinnedItems(), getRecentItems(RECENT_ITEMS_LIMIT)]);
+
+  return (
+    <>
+      {pinnedItems.length > 0 && (
+        <DashboardSection title="Pinned" icon={<Pin className="size-4 text-muted-foreground" />}>
+          <ItemList items={pinnedItems} />
+        </DashboardSection>
+      )}
+
+      <DashboardSection title="Recent Items" icon={<Clock className="size-4 text-muted-foreground" />}>
+        {recentItems.length > 0 ? (
+          <ItemList items={recentItems} />
+        ) : (
+          <p className="text-sm text-muted-foreground">No items yet.</p>
+        )}
+      </DashboardSection>
+    </>
+  );
+}
+
+function ItemsSkeleton() {
+  return (
+    <DashboardSection title="Recent Items" icon={<Clock className="size-4 text-muted-foreground" />}>
+      <div className="space-y-3">
+        {Array.from({ length: 4 }, (_, i) => (
+          <Skeleton key={i} className="h-24 rounded-xl" />
+        ))}
+      </div>
+    </DashboardSection>
+  );
+}
+
+export default function DashboardPage() {
   return (
     <div className="mx-auto max-w-7xl space-y-10">
       <header>
@@ -87,23 +129,9 @@ export default function DashboardPage() {
         </Suspense>
       </DashboardSection>
 
-      {pinnedItems.length > 0 && (
-        <DashboardSection title="Pinned" icon={<Pin className="size-4 text-muted-foreground" />}>
-          <div className="space-y-3">
-            {pinnedItems.map((item) => (
-              <ItemCard key={item.id} item={item} type={typesById.get(item.itemTypeId)} />
-            ))}
-          </div>
-        </DashboardSection>
-      )}
-
-      <DashboardSection title="Recent Items" icon={<Clock className="size-4 text-muted-foreground" />}>
-        <div className="space-y-3">
-          {recentItems.map((item) => (
-            <ItemCard key={item.id} item={item} type={typesById.get(item.itemTypeId)} />
-          ))}
-        </div>
-      </DashboardSection>
+      <Suspense fallback={<ItemsSkeleton />}>
+        <DashboardItems />
+      </Suspense>
     </div>
   );
 }
