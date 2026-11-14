@@ -4,22 +4,22 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { formatItemDate } from "@/lib/items";
 import { getItemTypeStyle } from "@/lib/item-type-styles";
-import type { MockItem, MockItemType } from "@/lib/mock-data";
 import { cn } from "@/lib/utils";
+import type { ItemSummary } from "@/types/item";
 
 interface ItemCardProps {
-  item: MockItem;
-  type: MockItemType | undefined;
+  item: ItemSummary;
 }
 
-export function ItemCard({ item, type }: ItemCardProps) {
-  const { icon: Icon, textClass, borderClass, bgClass } = getItemTypeStyle(type?.icon);
+export function ItemCard({ item }: ItemCardProps) {
+  const { type } = item;
+  const { icon: Icon, textClass, borderClass, bgClass } = getItemTypeStyle(type.icon);
 
   return (
     <Card className={cn("border-l-3 transition-colors hover:bg-muted/50", borderClass)}>
       <CardContent className="flex gap-4">
         <div className={cn("flex size-10 shrink-0 items-center justify-center rounded-lg", bgClass)}>
-          <Icon className={cn("size-5", textClass)} aria-label={type?.name} />
+          <Icon className={cn("size-5", textClass)} aria-label={type.name} />
         </div>
         <div className="min-w-0 flex-1 space-y-1.5">
           <div className="flex items-start justify-between gap-3">
@@ -30,11 +30,11 @@ export function ItemCard({ item, type }: ItemCardProps) {
                 <Star className="size-3.5 shrink-0 fill-yellow-400 text-yellow-400" aria-label="Favorite" />
               )}
             </h3>
-            <time dateTime={item.createdAt} className="shrink-0 text-xs text-muted-foreground">
+            <time dateTime={item.createdAt.toISOString()} className="shrink-0 text-xs text-muted-foreground">
               {formatItemDate(item.createdAt)}
             </time>
           </div>
-          <p className="line-clamp-1 text-sm text-muted-foreground">{item.description}</p>
+          {item.description && <p className="line-clamp-1 text-sm text-muted-foreground">{item.description}</p>}
           {item.tags.length > 0 && (
             <div className="flex flex-wrap gap-1.5 pt-1">
               {item.tags.map((tag) => (
