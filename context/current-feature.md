@@ -1,22 +1,12 @@
-# Current Feature: Add Pro Badge to Sidebar
+# Current Feature
 
 ## Status
 
-In Progress
+Completed
 
 ## Goals
 
-- Show a "PRO" badge next to the Files and Images item types in the sidebar
-- Use the shadcn/ui `Badge` component
-- Badge is clean and subtle
-- Label is all uppercase: `PRO`
-
 ## Notes
-
-- Spec: `context/features/add-pro-badge-sidebar.md`
-- Pro types are those with `proOnly: true` in `SYSTEM_ITEM_TYPES` (file, image) — derive from that rather than hardcoding names
-- Sidebar types list lives in the client `SidebarTypes.tsx`; shadcn `Badge` is already installed
-- Badge should still fit the icon-collapsed sidebar (hidden when collapsed)
 
 ## History
 
@@ -31,3 +21,4 @@ In Progress
 - **2026-11-14** — Dashboard Collections (completed, branch `feature/dashboard-collections`): Recent Collections cards and collection stats on `/dashboard` now come from Neon via Prisma. `src/lib/db/collections.ts` with `getRecentCollections(limit)` (ordered by latest item `lastUsedAt`, falling back to collection `updatedAt`; item count and item types ranked by use, first type sets the border color) and `getCollectionStats()`. Async server components behind `<Suspense>` with skeleton fallbacks and `connection()` (Cache Components). Types in `src/types/collection.ts`. Queries scoped to the demo user via `src/lib/db/current-user.ts` until auth exists. Item stats, pinned/recent items and the sidebar still use mock data.
 - **2026-11-14** — Dashboard Items (completed, branch `feature/dashboard-items`): Pinned items, recent items and item stats on `/dashboard` now come from Neon via Prisma. `src/lib/db/items.ts` with `getPinnedItems()`, `getRecentItems(limit)` (ordered by `lastUsedAt` desc with never-used items last, then `createdAt` desc) and `getItemStats()`; types in `src/types/item.ts`. `ItemCard` takes an `ItemSummary` with icon/border from its item type, tags sorted by name, description hidden when empty. Pinned + recent items stream together behind one `<Suspense>` (Pinned section hidden when empty, "No items yet." when no items). `src/lib/items.ts` reduced to `formatItemDate`. Sidebar still uses mock data.
 - **2026-11-14** — Stats & Sidebar (completed, branch `feature/stats-sidebar`): Sidebar item types and collections now come from Neon via Prisma (dashboard stats were already DB-backed). `getSidebarItemTypes()` in `src/lib/db/items.ts` returns the system types in `SYSTEM_ITEM_TYPES` order with per-user item counts, linking to `/items/<name>s`. `getSidebarCollections(recentLimit)` in `src/lib/db/collections.ts` returns favorites (star) and the 5 most recently used non-favorites (colored circle from the most-used item type, via new `dotClass` in `item-type-styles`); shares activity sorting with `getRecentCollections`. "View all collections" link to `/collections` under the list. Sidebar sections are async server components with `connection()` behind `<Suspense>` (`SidebarSections.tsx`), passed as children into the client `AppSidebar`; `SidebarTypes.tsx` is the client types list. Plain `Skeleton` fallbacks (shadcn `SidebarMenuSkeleton` uses `Math.random()`, which breaks prerendering). User footer still uses mock data. Removed the unused mock-based `src/lib/collections.ts`.
+- **2026-11-15** — Add Pro Badge to Sidebar (completed, branch `feature/add-pro-badge-sidebar`): Files and Images in the sidebar types list show a subtle shadcn `Badge` (outline, pill, muted background, tiny uppercase `PRO`) directly after the type name, hidden when the sidebar is icon-collapsed; counts stay right-aligned. `SidebarItemType` gained `proOnly`, set in `getSidebarItemTypes()` from `proOnly` in `SYSTEM_ITEM_TYPES` (no hardcoded names).
