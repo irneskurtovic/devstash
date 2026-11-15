@@ -1,12 +1,11 @@
 import "server-only";
 
 import type { Prisma } from "@/generated/prisma/client";
-import { SYSTEM_ITEM_TYPES } from "@/lib/constants/item-types";
+import { SYSTEM_ITEM_TYPES, itemTypeSlug } from "@/lib/constants/item-types";
 import { prisma } from "@/lib/prisma";
-import { DEMO_USER_EMAIL } from "@/lib/db/current-user";
+import { userScope } from "@/lib/db/current-user";
+import { itemTypeSelect } from "@/lib/db/item-types";
 import type { ItemStats, ItemSummary, SidebarItemType } from "@/types/item";
-
-const userScope = { user: { email: DEMO_USER_EMAIL } } satisfies Prisma.ItemWhereInput;
 
 const itemSummarySelect = {
   id: true,
@@ -16,7 +15,7 @@ const itemSummarySelect = {
   isPinned: true,
   createdAt: true,
   lastUsedAt: true,
-  itemType: { select: { id: true, name: true, icon: true, color: true } },
+  itemType: { select: itemTypeSelect },
   tags: { select: { tag: { select: { name: true } } }, orderBy: { tag: { name: "asc" } } },
 } satisfies Prisma.ItemSelect;
 
@@ -32,11 +31,12 @@ function toItemSummary({ itemType, tags, ...item }: ItemSummaryRow): ItemSummary
   return { ...item, type: itemType, tags: tags.map(({ tag }) => tag.name) };
 }
 
-export async function getPinnedItems(): Promise<ItemSummary[]> {
+export async function getPinnedItems(limit: number): Promise<ItemSummary[]> {
   const items = await prisma.item.findMany({
     where: { ...userScope, isPinned: true },
     select: itemSummarySelect,
     orderBy: recencyOrder,
+    take: limit,
   });
   return items.map(toItemSummary);
 }
@@ -69,10 +69,7 @@ export async function getSidebarItemTypes(): Promise<SidebarItemType[]> {
   const types = await prisma.itemType.findMany({
     where: { isSystem: true },
     select: {
-      id: true,
-      name: true,
-      icon: true,
-      color: true,
+      ...itemTypeSelect,
       _count: { select: { items: { where: userScope } } },
     },
   });
@@ -81,7 +78,7 @@ export async function getSidebarItemTypes(): Promise<SidebarItemType[]> {
     .sort((a, b) => SYSTEM_TYPE_ORDER.indexOf(a.name) - SYSTEM_TYPE_ORDER.indexOf(b.name))
     .map(({ _count, ...type }) => ({
       ...type,
-      slug: `${type.name}s`,
+      slug: itemTypeSlug(type.name),
       itemCount: _count.items,
       proOnly: PRO_TYPE_NAMES.has(type.name),
     }));

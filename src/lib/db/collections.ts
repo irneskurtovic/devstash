@@ -1,23 +1,20 @@
 import "server-only";
 
-import { prisma } from "@/lib/prisma";
-import { DEMO_USER_EMAIL } from "@/lib/db/current-user";
-import type {
-  CollectionItemType,
-  CollectionStats,
-  CollectionSummary,
-  SidebarCollections,
-} from "@/types/collection";
+import { cache } from "react";
 
-const userScope = { user: { email: DEMO_USER_EMAIL } };
+import { prisma } from "@/lib/prisma";
+import { userScope } from "@/lib/db/current-user";
+import { itemTypeSelect } from "@/lib/db/item-types";
+import type { CollectionStats, CollectionSummary, SidebarCollections } from "@/types/collection";
+import type { ItemTypeSummary } from "@/types/item-type";
 
 interface CollectionItemRow {
-  item: { lastUsedAt: Date | null; itemType: CollectionItemType };
+  item: { lastUsedAt: Date | null; itemType: ItemTypeSummary };
 }
 
 // Item types present in a collection, most common first (ties by name for a stable order).
-function rankTypes(rows: CollectionItemRow[]): CollectionItemType[] {
-  const counts = new Map<string, { type: CollectionItemType; count: number }>();
+function rankTypes(rows: CollectionItemRow[]): ItemTypeSummary[] {
+  const counts = new Map<string, { type: ItemTypeSummary; count: number }>();
   for (const { item } of rows) {
     const entry = counts.get(item.itemType.id);
     if (entry) entry.count += 1;
@@ -34,7 +31,8 @@ function lastActivity(rows: CollectionItemRow[], updatedAt: Date): number {
 }
 
 // All collections, most recently used first, with their item types.
-async function getCollectionsByActivity(): Promise<CollectionSummary[]> {
+// Cached per request: the dashboard page and the sidebar both need it.
+const getCollectionsByActivity = cache(async (): Promise<CollectionSummary[]> => {
   const collections = await prisma.collection.findMany({
     where: userScope,
     select: {
@@ -48,7 +46,7 @@ async function getCollectionsByActivity(): Promise<CollectionSummary[]> {
           item: {
             select: {
               lastUsedAt: true,
-              itemType: { select: { id: true, name: true, icon: true, color: true } },
+              itemType: { select: itemTypeSelect },
             },
           },
         },
@@ -67,7 +65,7 @@ async function getCollectionsByActivity(): Promise<CollectionSummary[]> {
       itemCount: collection.items.length,
       types: rankTypes(collection.items),
     }));
-}
+});
 
 export async function getRecentCollections(limit: number): Promise<CollectionSummary[]> {
   const collections = await getCollectionsByActivity();
