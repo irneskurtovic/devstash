@@ -8,3 +8,14 @@ export const SYSTEM_ITEM_TYPES = [
   { name: "file", icon: "File", color: "#6b7280", contentType: "FILE", proOnly: true },
   { name: "image", icon: "Image", color: "#ec4899", contentType: "FILE", proOnly: true },
 ] as const;
+
+// Plural route segment under /items, e.g. "snippet" → "snippets".
+export function itemTypeSlug(name: string): string {
+  return `${name}s`;
+}
+
+// Plural display label, e.g. "snippet" → "Snippets".
+export function itemTypeLabel(name: string): string {
+  const slug = itemTypeSlug(name);
+  return `${slug.charAt(0).toUpperCase()}${slug.slice(1)}`;
+}

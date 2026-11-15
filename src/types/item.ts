@@ -1,9 +1,4 @@
-export interface ItemSummaryType {
-  id: string;
-  name: string;
-  icon: string;
-  color: string;
-}
+import type { ItemTypeSummary } from "@/types/item-type";
 
 export interface ItemSummary {
   id: string;
@@ -13,7 +8,7 @@ export interface ItemSummary {
   isPinned: boolean;
   createdAt: Date;
   lastUsedAt: Date | null;
-  type: ItemSummaryType;
+  type: ItemTypeSummary;
   // Tag names, alphabetical.
   tags: string[];
 }
@@ -23,11 +18,7 @@ export interface ItemStats {
   favorites: number;
 }
 
-export interface SidebarItemType {
-  id: string;
-  name: string;
-  icon: string;
-  color: string;
+export interface SidebarItemType extends ItemTypeSummary {
   // Route segment under /items, e.g. "snippets".
   slug: string;
   itemCount: number;

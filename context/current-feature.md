@@ -2,11 +2,24 @@
 
 ## Status
 
-Completed
+In Progress — Code Scan Quick Wins
 
 ## Goals
 
+Low-risk fixes from the 2026-11-15 code scan. No behavior or UI changes except where noted.
+
+1. **Dedupe the collections query per request** — wrap `getCollectionsByActivity()` in `src/lib/db/collections.ts` with React `cache()` so the dashboard page and sidebar share one query per request.
+2. **Guard demo seed data** — in `prisma/seed.mts`, always seed system item types, but only seed the demo user + collections/items/tags when `SEED_DEMO=true`. Add `SEED_DEMO=true` to local `.env`, and document that production runs `prisma db seed` without it.
+3. **Limit pinned items** — give `getPinnedItems()` in `src/lib/db/items.ts` a `limit` parameter (`take`), like `getRecentItems(limit)`.
+4. **Share db helpers and item-type type** — one `userScope` and one `itemTypeSelect` (`{ id, name, icon, color }`) in `src/lib/db/`, used by `items.ts` and `collections.ts`; replace the identical `CollectionItemType` / `ItemSummaryType` with one `ItemTypeSummary` in `src/types/item-type.ts`.
+5. **Single type-slug helper** — one helper for the plural slug/label (`${name}s`), used by `getSidebarItemTypes()` and `SidebarTypes.tsx`.
+6. **Move `DashboardStats` interface** — from `src/components/dashboard/StatsCards.tsx` to `src/types/dashboard.ts`, renamed `DashboardStatsData` to avoid clashing with the `DashboardStats` component in `dashboard/page.tsx`.
+
 ## Notes
+
+- Out of scope (larger refactors, separate features): rewriting collection activity sorting in SQL with `_count`/`LIMIT`, filtering by `userId` instead of the user email relation, moving type colors to `@theme` tokens, splitting `dashboard/page.tsx` into section components.
+- Implementation: shared `userScope` lives in `src/lib/db/current-user.ts`, `itemTypeSelect` in `src/lib/db/item-types.ts`; slug/label helpers are `itemTypeSlug` / `itemTypeLabel` in `src/lib/constants/item-types.ts`; dashboard shows up to 10 pinned items. `.env*` files are gitignored, so `SEED_DEMO=true` was added to local `.env` / `.env.example` and documented in `CLAUDE.md` and the seed header.
+- Verify: `npm run lint`, `npm run build`, `npx prisma db seed` with and without `SEED_DEMO`, dashboard and sidebar render the same as before.
 
 ## History
 

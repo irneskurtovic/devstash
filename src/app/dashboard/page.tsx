@@ -13,6 +13,7 @@ import type { ItemSummary } from "@/types/item";
 
 const RECENT_COLLECTIONS_LIMIT = 6;
 const RECENT_ITEMS_LIMIT = 10;
+const PINNED_ITEMS_LIMIT = 10;
 
 async function DashboardStats() {
   await connection();
@@ -78,7 +79,7 @@ function ItemList({ items }: { items: ItemSummary[] }) {
 // Pinned and recent items load together so the Pinned section can't pop in above already-rendered recent items.
 async function DashboardItems() {
   await connection();
-  const [pinnedItems, recentItems] = await Promise.all([getPinnedItems(), getRecentItems(RECENT_ITEMS_LIMIT)]);
+  const [pinnedItems, recentItems] = await Promise.all([getPinnedItems(PINNED_ITEMS_LIMIT), getRecentItems(RECENT_ITEMS_LIMIT)]);
 
   return (
     <>

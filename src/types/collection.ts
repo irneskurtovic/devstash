@@ -1,9 +1,4 @@
-export interface CollectionItemType {
-  id: string;
-  name: string;
-  icon: string;
-  color: string;
-}
+import type { ItemTypeSummary } from "@/types/item-type";
 
 export interface CollectionSummary {
   id: string;
@@ -12,7 +7,7 @@ export interface CollectionSummary {
   isFavorite: boolean;
   itemCount: number;
   // Types of the items in the collection, most common first.
-  types: CollectionItemType[];
+  types: ItemTypeSummary[];
 }
 
 export interface CollectionStats {

@@ -1,13 +1,7 @@
 import { FolderOpen, Layers, Star, type LucideIcon } from "lucide-react";
 
 import { Card, CardContent } from "@/components/ui/card";
-
-export interface DashboardStats {
-  items: number;
-  collections: number;
-  favoriteItems: number;
-  favoriteCollections: number;
-}
+import type { DashboardStatsData } from "@/types/dashboard";
 
 interface StatCardProps {
   label: string;
@@ -31,7 +25,7 @@ function StatCard({ label, value, icon: Icon }: StatCardProps) {
   );
 }
 
-export function StatsCards({ stats }: { stats: DashboardStats }) {
+export function StatsCards({ stats }: { stats: DashboardStatsData }) {
   return (
     <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
       <StatCard label="Items" value={stats.items} icon={Layers} />

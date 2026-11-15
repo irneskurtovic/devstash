@@ -1,4 +1,5 @@
-// Seeds system item types plus a demo user with sample collections and items.
+// Seeds system item types, plus (only when SEED_DEMO=true) a demo user with sample collections and items.
+// Never set SEED_DEMO in production: the demo user has a known password.
 // Idempotent: system types are upserted, and the demo user's content is wiped and recreated on every run.
 // .mts because the generated Prisma Client is ESM and the project is not "type": "module".
 import "dotenv/config";
@@ -89,8 +90,12 @@ async function seedCollections(userId: string) {
 
 try {
   await seedSystemItemTypes();
-  const userId = await seedDemoUser();
-  await seedCollections(userId);
+  if (process.env.SEED_DEMO === "true") {
+    const userId = await seedDemoUser();
+    await seedCollections(userId);
+  } else {
+    console.log("Skipped demo data (set SEED_DEMO=true to seed it)");
+  }
 } finally {
   await prisma.$disconnect();
 }

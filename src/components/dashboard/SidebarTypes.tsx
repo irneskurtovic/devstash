@@ -13,12 +13,9 @@ import {
   SidebarMenuItem,
   useSidebar,
 } from "@/components/ui/sidebar";
+import { itemTypeLabel } from "@/lib/constants/item-types";
 import { getItemTypeStyle } from "@/lib/item-type-styles";
 import type { SidebarItemType } from "@/types/item";
-
-function typeLabel(name: string): string {
-  return `${name.charAt(0).toUpperCase()}${name.slice(1)}s`;
-}
 
 export function SidebarTypes({ types }: { types: SidebarItemType[] }) {
   const { setOpenMobile } = useSidebar();
@@ -30,7 +27,7 @@ export function SidebarTypes({ types }: { types: SidebarItemType[] }) {
         <SidebarMenu>
           {types.map((type) => {
             const { icon: Icon, textClass } = getItemTypeStyle(type.icon);
-            const label = typeLabel(type.name);
+            const label = itemTypeLabel(type.name);
             return (
               <SidebarMenuItem key={type.id}>
                 <SidebarMenuButton
