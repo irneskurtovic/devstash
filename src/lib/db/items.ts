@@ -60,6 +60,9 @@ export async function getItemStats(): Promise<ItemStats> {
 }
 
 const SYSTEM_TYPE_ORDER: readonly string[] = SYSTEM_ITEM_TYPES.map((type) => type.name);
+const PRO_TYPE_NAMES: ReadonlySet<string> = new Set(
+  SYSTEM_ITEM_TYPES.filter((type) => type.proOnly).map((type) => type.name),
+);
 
 // System item types in their canonical order, with the user's item count for each.
 export async function getSidebarItemTypes(): Promise<SidebarItemType[]> {
@@ -76,5 +79,10 @@ export async function getSidebarItemTypes(): Promise<SidebarItemType[]> {
 
   return types
     .sort((a, b) => SYSTEM_TYPE_ORDER.indexOf(a.name) - SYSTEM_TYPE_ORDER.indexOf(b.name))
-    .map(({ _count, ...type }) => ({ ...type, slug: `${type.name}s`, itemCount: _count.items }));
+    .map(({ _count, ...type }) => ({
+      ...type,
+      slug: `${type.name}s`,
+      itemCount: _count.items,
+      proOnly: PRO_TYPE_NAMES.has(type.name),
+    }));
 }
