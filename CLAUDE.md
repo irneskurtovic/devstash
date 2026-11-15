@@ -22,6 +22,11 @@ Read the following to get the full context of the project:
 - `npm run build` — production build (also runs type checking)
 - `npm run start` — serve the production build
 - `npm run lint` — ESLint (flat config in `eslint.config.mjs`, extends `eslint-config-next` core-web-vitals + typescript)
+- `npm run db:generate` — generate the Prisma client into `src/generated/prisma` (also runs on `postinstall`)
+- `npm run db:migrate` — create and apply a migration (`prisma migrate dev`; never `db push`)
+- `npm run db:status` — check migrations are in sync (`prisma migrate status`)
+- `npm run db:test` — print the demo user's data from the database (`scripts/test-db.ts`)
+- `npx prisma db seed` — seed system item types and the demo user (`prisma/seed.mts`, idempotent)
 
 There is no test runner configured yet.
 

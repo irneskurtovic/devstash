@@ -435,16 +435,17 @@ model ItemTag {
 ```ts
 // prisma.config.ts
 import "dotenv/config";
-import { defineConfig, env } from "prisma/config";
+import { defineConfig } from "prisma/config";
 
 export default defineConfig({
   schema: "prisma/schema.prisma",
   migrations: {
     path: "prisma/migrations",
-    seed: "tsx prisma/seed.ts",
+    seed: "tsx prisma/seed.mts",
   },
   datasource: {
-    url: env("DATABASE_URL"),
+    // CLI uses the direct (non-pooled) connection; the app uses pooled DATABASE_URL.
+    url: process.env.DIRECT_URL,
   },
 });
 ```
@@ -657,7 +658,7 @@ Refer to the screenshots below as a base for the dashboard UI. It does not have 
 > npx prisma migrate deploy
 > ```
 
-- Seed system item types via `prisma/seed.ts` (idempotent upserts).
+- Seed system item types via `prisma/seed.mts` (idempotent upserts).
 - Always fetch the **latest Prisma 7 docs** before implementing DB code — APIs changed significantly from v6.
 - Enforce ownership (`userId`) on every query — never trust client-supplied IDs alone.
 
