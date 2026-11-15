@@ -2,24 +2,11 @@
 
 ## Status
 
-In Progress — Code Scan Quick Wins
+Completed
 
 ## Goals
 
-Low-risk fixes from the 2026-11-15 code scan. No behavior or UI changes except where noted.
-
-1. **Dedupe the collections query per request** — wrap `getCollectionsByActivity()` in `src/lib/db/collections.ts` with React `cache()` so the dashboard page and sidebar share one query per request.
-2. **Guard demo seed data** — in `prisma/seed.mts`, always seed system item types, but only seed the demo user + collections/items/tags when `SEED_DEMO=true`. Add `SEED_DEMO=true` to local `.env`, and document that production runs `prisma db seed` without it.
-3. **Limit pinned items** — give `getPinnedItems()` in `src/lib/db/items.ts` a `limit` parameter (`take`), like `getRecentItems(limit)`.
-4. **Share db helpers and item-type type** — one `userScope` and one `itemTypeSelect` (`{ id, name, icon, color }`) in `src/lib/db/`, used by `items.ts` and `collections.ts`; replace the identical `CollectionItemType` / `ItemSummaryType` with one `ItemTypeSummary` in `src/types/item-type.ts`.
-5. **Single type-slug helper** — one helper for the plural slug/label (`${name}s`), used by `getSidebarItemTypes()` and `SidebarTypes.tsx`.
-6. **Move `DashboardStats` interface** — from `src/components/dashboard/StatsCards.tsx` to `src/types/dashboard.ts`, renamed `DashboardStatsData` to avoid clashing with the `DashboardStats` component in `dashboard/page.tsx`.
-
 ## Notes
-
-- Out of scope (larger refactors, separate features): rewriting collection activity sorting in SQL with `_count`/`LIMIT`, filtering by `userId` instead of the user email relation, moving type colors to `@theme` tokens, splitting `dashboard/page.tsx` into section components.
-- Implementation: shared `userScope` lives in `src/lib/db/current-user.ts`, `itemTypeSelect` in `src/lib/db/item-types.ts`; slug/label helpers are `itemTypeSlug` / `itemTypeLabel` in `src/lib/constants/item-types.ts`; dashboard shows up to 10 pinned items. `.env*` files are gitignored, so `SEED_DEMO=true` was added to local `.env` / `.env.example` and documented in `CLAUDE.md` and the seed header.
-- Verify: `npm run lint`, `npm run build`, `npx prisma db seed` with and without `SEED_DEMO`, dashboard and sidebar render the same as before.
 
 ## History
 
@@ -35,3 +22,4 @@ Low-risk fixes from the 2026-11-15 code scan. No behavior or UI changes except w
 - **2026-11-14** — Dashboard Items (completed, branch `feature/dashboard-items`): Pinned items, recent items and item stats on `/dashboard` now come from Neon via Prisma. `src/lib/db/items.ts` with `getPinnedItems()`, `getRecentItems(limit)` (ordered by `lastUsedAt` desc with never-used items last, then `createdAt` desc) and `getItemStats()`; types in `src/types/item.ts`. `ItemCard` takes an `ItemSummary` with icon/border from its item type, tags sorted by name, description hidden when empty. Pinned + recent items stream together behind one `<Suspense>` (Pinned section hidden when empty, "No items yet." when no items). `src/lib/items.ts` reduced to `formatItemDate`. Sidebar still uses mock data.
 - **2026-11-14** — Stats & Sidebar (completed, branch `feature/stats-sidebar`): Sidebar item types and collections now come from Neon via Prisma (dashboard stats were already DB-backed). `getSidebarItemTypes()` in `src/lib/db/items.ts` returns the system types in `SYSTEM_ITEM_TYPES` order with per-user item counts, linking to `/items/<name>s`. `getSidebarCollections(recentLimit)` in `src/lib/db/collections.ts` returns favorites (star) and the 5 most recently used non-favorites (colored circle from the most-used item type, via new `dotClass` in `item-type-styles`); shares activity sorting with `getRecentCollections`. "View all collections" link to `/collections` under the list. Sidebar sections are async server components with `connection()` behind `<Suspense>` (`SidebarSections.tsx`), passed as children into the client `AppSidebar`; `SidebarTypes.tsx` is the client types list. Plain `Skeleton` fallbacks (shadcn `SidebarMenuSkeleton` uses `Math.random()`, which breaks prerendering). User footer still uses mock data. Removed the unused mock-based `src/lib/collections.ts`.
 - **2026-11-15** — Add Pro Badge to Sidebar (completed, branch `feature/add-pro-badge-sidebar`): Files and Images in the sidebar types list show a subtle shadcn `Badge` (outline, pill, muted background, tiny uppercase `PRO`) directly after the type name, hidden when the sidebar is icon-collapsed; counts stay right-aligned. `SidebarItemType` gained `proOnly`, set in `getSidebarItemTypes()` from `proOnly` in `SYSTEM_ITEM_TYPES` (no hardcoded names).
+- **2026-11-15** — Code Scan Quick Wins (completed, branch `feature/code-scan-quick-wins`): low-risk fixes from a code scan. `getCollectionsByActivity()` wrapped in React `cache()` so the dashboard page and sidebar share one query per request. `prisma/seed.mts` always seeds system types but only seeds the demo user and its data when `SEED_DEMO=true` (dev only; production seeds without it). `getPinnedItems(limit)` takes a limit (dashboard shows 10). Shared `userScope` (`src/lib/db/current-user.ts`), `itemTypeSelect` (`src/lib/db/item-types.ts`) and `ItemTypeSummary` (`src/types/item-type.ts`) replace duplicates; `itemTypeSlug` / `itemTypeLabel` helpers in `src/lib/constants/item-types.ts`; dashboard stats type moved to `src/types/dashboard.ts` as `DashboardStatsData`. Deferred: SQL-side collection activity sorting, filtering by `userId` instead of email, type colors as `@theme` tokens, splitting `dashboard/page.tsx` into section components.
