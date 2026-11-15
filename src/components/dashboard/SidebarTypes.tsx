@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 
+import { Badge } from "@/components/ui/badge";
 import {
   SidebarGroup,
   SidebarGroupContent,
@@ -39,6 +40,14 @@ export function SidebarTypes({ types }: { types: SidebarItemType[] }) {
                 >
                   <Icon className={textClass} />
                   <span>{label}</span>
+                  {type.proOnly && (
+                    <Badge
+                      variant="outline"
+                      className="h-4 rounded-full bg-muted/40 px-1.5 text-[10px] font-semibold tracking-wider text-muted-foreground group-data-[collapsible=icon]:hidden"
+                    >
+                      PRO
+                    </Badge>
+                  )}
                 </SidebarMenuButton>
                 <SidebarMenuBadge>{type.itemCount}</SidebarMenuBadge>
               </SidebarMenuItem>

@@ -31,4 +31,5 @@ export interface SidebarItemType {
   // Route segment under /items, e.g. "snippets".
   slug: string;
   itemCount: number;
+  proOnly: boolean;
 }
