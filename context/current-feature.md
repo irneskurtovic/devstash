@@ -1,12 +1,32 @@
-# Current Feature
+# Current Feature: Item Create
 
 ## Status
 
-Not Started
+In Progress
 
 ## Goals
 
+- "New Item" button in the top bar (`src/components/dashboard/TopBar.tsx`) opens a shadcn `Dialog` (add via shadcn CLI; only `AlertDialog` is installed today)
+- Type selector with the 5 free system types: snippet, prompt, command, note, link (default snippet)
+- Fields shown based on the selected type:
+  - All types: Title (required), Description, Tags (comma-separated, parsed with existing `parseTags`)
+  - snippet / command: Content, Language
+  - prompt / note: Content
+  - link: URL (required)
+  - Reuse `editableItemFields(typeName)` to decide which fields show
+- Zod schema `createItemSchema` in `src/lib/validations/items.ts` (reuse the `updateItemSchema` field rules; type limited to the 5 creatable types; URL required for links)
+- Server action `createItem(data)` in `src/actions/items.ts`: `auth()`, Zod parse, `{ success, data, error, fieldErrors }` (same shape as `updateItem`), field errors shown under inputs
+- Query `createItem(data)` in `src/lib/db/items.ts`: creates the item for the current user (still the demo user via `userScope`), connects the system item type, sets `contentType` from the type, connects-or-creates tags per user, returns the created item
+- On success: toast ("Item created"), close the dialog, reset the form and `router.refresh()` so dashboard, `/items/[type]` and sidebar counts update
+- On failure: keep the dialog open with entered values and show the error (toast or field errors)
+- Unit tests for the schema, server action (mock `@/auth` and DB helper) and query (Prisma mocked)
+
 ## Notes
+
+- File and image types are excluded (Pro + uploads not built yet).
+- Fields hidden for the selected type are not sent / ignored by the server.
+- No collection assignment in this feature.
+- Spec: `context/features/item-create-spec.md`.
 
 ## History
 

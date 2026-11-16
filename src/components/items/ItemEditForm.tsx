@@ -6,11 +6,10 @@ import { Check, X } from "lucide-react";
 import { toast } from "sonner";
 
 import { updateItem, type UpdateItemFieldErrors } from "@/actions/items";
-import { FieldError } from "@/components/auth/FieldError";
 import { ItemDrawerMeta } from "@/components/items/ItemDrawerMeta";
+import { ItemFormField as Field } from "@/components/items/ItemFormField";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { editableItemFields } from "@/lib/constants/item-types";
 import { parseTags } from "@/lib/tags";
@@ -20,23 +19,6 @@ interface ItemEditFormProps {
   item: ItemDetail;
   onCancel: () => void;
   onSaved: (item: ItemDetail) => void;
-}
-
-interface FieldProps {
-  id: string;
-  label: string;
-  error?: string;
-  children: React.ReactNode;
-}
-
-function Field({ id, label, error, children }: FieldProps) {
-  return (
-    <div className="space-y-2">
-      <Label htmlFor={id}>{label}</Label>
-      {children}
-      <FieldError id={`${id}-error`} message={error} />
-    </div>
-  );
 }
 
 // Inline editor for the item drawer: controlled inputs, saved through the updateItem server action.

@@ -1,18 +1,19 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { auth } from "@/auth";
-import { deleteItem as deleteItemRecord, updateItem as updateItemRecord } from "@/lib/db/items";
+import { createItem as createItemRecord, deleteItem as deleteItemRecord, updateItem as updateItemRecord } from "@/lib/db/items";
 import type { ItemDetail } from "@/types/item";
 
-import { deleteItem, updateItem } from "./items";
+import { createItem, deleteItem, updateItem } from "./items";
 
 vi.mock("@/auth", () => ({ auth: vi.fn() }));
-vi.mock("@/lib/db/items", () => ({ updateItem: vi.fn(), deleteItem: vi.fn() }));
+vi.mock("@/lib/db/items", () => ({ createItem: vi.fn(), updateItem: vi.fn(), deleteItem: vi.fn() }));
 
 // auth() is overloaded (also a middleware wrapper); tests only use the session form.
 const mockAuth = auth as unknown as ReturnType<typeof vi.fn<() => Promise<unknown>>>;
 const mockUpdate = vi.mocked(updateItemRecord);
 const mockDelete = vi.mocked(deleteItemRecord);
+const mockCreate = vi.mocked(createItemRecord);
 const signedIn = () => mockAuth.mockResolvedValue({ user: { id: "user_1" }, expires: "" });
 
 const input = { title: " New title ", description: "", tags: ["react", "hooks"], content: "code", language: "ts", url: null };
@@ -112,5 +113,55 @@ describe("deleteItem action", () => {
     mockDelete.mockRejectedValue(new Error("db down"));
     const result = await deleteItem("item_1");
     expect(result).toEqual({ success: false, data: null, error: "Couldn't delete the item. Please try again." });
+  });
+});
+
+describe("createItem action", () => {
+  const newItem = { typeName: "snippet" as const, title: " useAuth ", description: "", tags: ["react"], content: "code", language: "ts", url: null };
+
+  it("rejects signed-out users without touching the database", async () => {
+    mockAuth.mockResolvedValue(null);
+    const result = await createItem(newItem);
+    expect(result).toMatchObject({ success: false, data: null, error: "You're not signed in." });
+    expect(mockCreate).not.toHaveBeenCalled();
+  });
+
+  it("returns field errors for invalid input", async () => {
+    signedIn();
+    const result = await createItem({ ...newItem, typeName: "link", title: "", url: "" });
+    expect(result.success).toBe(false);
+    expect(result.fieldErrors).toEqual({ title: "Title is required", url: "URL is required" });
+    expect(mockCreate).not.toHaveBeenCalled();
+  });
+
+  it("rejects types that can't be created", async () => {
+    signedIn();
+    const result = await createItem({ ...newItem, typeName: "file" as never });
+    expect(result.success).toBe(false);
+    expect(result.fieldErrors?.typeName).toBe("Choose an item type");
+    expect(mockCreate).not.toHaveBeenCalled();
+  });
+
+  it("creates the item with parsed data", async () => {
+    signedIn();
+    mockCreate.mockResolvedValue(updated);
+    const result = await createItem(newItem);
+    expect(mockCreate).toHaveBeenCalledWith({
+      typeName: "snippet",
+      title: "useAuth",
+      description: null,
+      tags: ["react"],
+      content: "code",
+      language: "ts",
+      url: null,
+    });
+    expect(result).toEqual({ success: true, data: updated, error: null });
+  });
+
+  it("returns a friendly error when the database fails", async () => {
+    signedIn();
+    mockCreate.mockRejectedValue(new Error("db down"));
+    const result = await createItem(newItem);
+    expect(result).toMatchObject({ success: false, data: null, error: "Couldn't create the item. Please try again." });
   });
 });
