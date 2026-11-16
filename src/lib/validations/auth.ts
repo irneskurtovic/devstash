@@ -1,6 +1,7 @@
 import { z } from "zod";
 
-const email = z.email("Enter a valid email address").trim().toLowerCase();
+// Normalize before validating: z.email() checks the format before its own .trim() runs.
+const email = z.string().trim().toLowerCase().pipe(z.email("Enter a valid email address"));
 const newPassword = z.string().min(8, "Password must be at least 8 characters").max(72);
 
 export const signInSchema = z.object({

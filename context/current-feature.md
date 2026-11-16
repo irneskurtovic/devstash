@@ -1,12 +1,23 @@
-# Current Feature
+# Current Feature: Vitest Setup + Item Grid Columns
 
 ## Status
 
-Completed
+In Progress
 
 ## Goals
 
+- Set up Vitest for unit testing server actions and utilities (no component tests)
+- `npm test` / `npm run test:watch` scripts
+- `@/` path alias and `server-only` work in tests
+- Initial tests for existing utilities, validation schemas and a server action
+- Update workflow docs to include running tests
+- `/items/[type]` grid shows three columns on large screens instead of two (one column on mobile, two from `md`, three from `lg`), with the loading skeleton grid matching
+
 ## Notes
+
+- Node environment only; tests live next to the code as `*.test.ts`
+- Server actions are tested with their dependencies (`@/auth`, `@/lib/*` DB helpers) mocked via `vi.mock`, no database access
+- Item grid: `src/app/(app)/items/[type]/page.tsx` uses `md:grid-cols-2` for both the skeleton fallback and the items list; add `lg:grid-cols-3` to both. Dashboard item lists are unchanged
 
 ## History
 

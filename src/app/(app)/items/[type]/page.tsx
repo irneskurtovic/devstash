@@ -34,7 +34,7 @@ async function TypeItems({ typeName }: { typeName: string }) {
   }
 
   return (
-    <div className="grid gap-4 md:grid-cols-2">
+    <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
       {items.map((item) => (
         <ItemCard key={item.id} item={item} />
       ))}
@@ -44,7 +44,7 @@ async function TypeItems({ typeName }: { typeName: string }) {
 
 function ItemsSkeleton() {
   return (
-    <div className="grid gap-4 md:grid-cols-2">
+    <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
       {Array.from({ length: 6 }, (_, i) => (
         <Skeleton key={i} className="h-24 rounded-xl" />
       ))}

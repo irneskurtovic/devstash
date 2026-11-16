@@ -83,6 +83,16 @@ Example v4 configuration:
 - Client components use Server Actions
 - Validate all inputs with Zod
 
+## Testing
+
+- Vitest (`vitest.config.mts`), Node environment; run with `npm test` (`npm run test:watch` while developing)
+- Unit test **server actions and utilities only** (`src/actions/`, `src/lib/`, validation schemas). No component tests
+- Test files sit next to the code they test: `src/lib/user.ts` → `src/lib/user.test.ts`
+- Import `describe`/`it`/`expect`/`vi` from `vitest` (no globals)
+- Never hit the database, Redis, email or other network services: mock modules like `@/auth`, `@/lib/prisma` and DB helpers with `vi.mock`
+- Use fake timers (`vi.useFakeTimers` / `vi.setSystemTime`) for time-dependent logic
+- `server-only` is aliased to a no-op in tests, so server modules can be imported directly
+
 ## Error Handling
 
 - Use try/catch in Server Actions
