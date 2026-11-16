@@ -1,27 +1,12 @@
-# Current Feature: Email Verification on Register
+# Current Feature
 
 ## Status
 
-In Progress
+Completed
 
 ## Goals
 
-- After registering with email/password, the user receives a verification email (sent via Resend) with a link to verify their address
-- Clicking the link verifies the account (sets `User.emailVerified`) and lands the user on `/sign-in` with a success message
-- Credentials sign-in is blocked for unverified users, with a clear message and an option to resend the verification email
-- Verification tokens are single-use, expire (e.g. 24 hours), and are stored in the existing `VerificationToken` table
-- Invalid, expired or already-used links show a friendly error with a way to request a new email
-- After registering, the user sees a "Check your email" message instead of being sent straight to sign-in
-- `npm run build` passes
-
 ## Notes
-
-- Email provider: Resend (`resend` package). Env: `RESEND_API_KEY` (required), `EMAIL_FROM` (optional, defaults to `DevStash <onboarding@resend.dev>`, which only delivers to the Resend account owner until a domain is verified), `APP_URL` (optional, base URL for email links, defaults to `http://localhost:3000`; must be set in production).
-- No migration should be needed: `VerificationToken` (`identifier`, `token` unique, `expires`) and `User.emailVerified` already exist. Store a hash of the token rather than the raw value.
-- Registration flow lives in `src/app/api/auth/register/route.ts` (creates the user); sign-in checks live in the Credentials `authorize` in `src/auth.ts`. Use an absolute app URL for the link (e.g. `AUTH_URL` / `NEXT_PUBLIC_APP_URL`).
-- GitHub OAuth users are unaffected (no email verification needed). The seeded demo user already has `emailVerified` set.
-- Don't reveal whether an email exists when resending verification emails.
-- Follow existing patterns: Zod validation, `{ success, data, error }` responses, server actions in `src/actions/auth.ts`.
 
 ## History
 
@@ -41,3 +26,4 @@ In Progress
 - **2026-11-16** — Auth Phase 1 (completed, branch `feature/auth-phase-1`): NextAuth v5 (`next-auth@5.0.0-beta.32`) with `@auth/prisma-adapter` and GitHub OAuth. Split config for edge compatibility: `src/auth.config.ts` (GitHub provider + `session` callback copying `token.sub` to `session.user.id`, no adapter) and `src/auth.ts` (Prisma adapter on the existing `prisma` client, `session: { strategy: "jwt" }`). Handlers at `src/app/api/auth/[...nextauth]/route.ts`. `src/proxy.ts` (named `proxy` export, matcher `/dashboard/:path*`) redirects signed-out users to the default `/api/auth/signin` with `callbackUrl`. `src/types/next-auth.d.ts` adds `user.id` to `Session`. Env: `AUTH_SECRET`, `AUTH_GITHUB_ID`, `AUTH_GITHUB_SECRET`. Dashboard data is still scoped to the demo user.
 - **2026-11-16** — Auth Phase 2 (completed, branch `feature/auth-phase-2`): Email/password sign-in via the Auth.js Credentials provider alongside GitHub. Split pattern: `src/auth.config.ts` has an edge-safe placeholder (`authorize: () => null`) and exports shared `CREDENTIALS_FIELDS`; `src/auth.ts` swaps in the real provider (Zod-parsed input, user lookup by lowercased email, `bcrypt.compare`; OAuth-only users with no password are rejected). `POST /api/auth/register` (`src/app/api/auth/register/route.ts`) validates name/email/password/confirmPassword with Zod (password 8–72 chars, must match), returns `{ success, data, error }` with 201 / 400 / 409 (duplicate email, incl. concurrent `P2002`) / 500, and hashes with bcryptjs (12 rounds). Schemas in `src/lib/validations/auth.ts`. Added `zod` (v4). No migration (`User.password` already existed). Local production builds (`npm run start`) need `AUTH_TRUST_HOST=true`.
 - **2026-11-16** — Auth Phase 3 (completed, branch `feature/auth-phase-3`): Custom `/sign-in` and `/register` pages in the `(auth)` route group replace the NextAuth default UI. Sign-in uses server actions in `src/actions/auth.ts` (`signInWithCredentials` via `useActionState`, `signInWithGitHub`, `signOutUser`), client + server Zod validation (`signInSchema`), "Invalid email or password" on `CredentialsSignin`, and maps Auth.js `?error=` codes. Register validates with `registerSchema` on the client, posts to `/api/auth/register`, shows API errors and redirects to `/sign-in?registered=1`. `auth.config.ts` sets `pages.signIn` / `pages.error` to `/sign-in`; `src/proxy.ts` redirects to `/sign-in` with `callbackUrl`, sanitized to same-origin paths by `safeCallbackUrl` (`src/lib/auth-redirect.ts`). Sidebar footer is a server `SidebarUserSection` (`auth()` behind `<Suspense>`) passed to `AppSidebar` as `footer`; the client `SidebarUser` dropdown has a Profile link (`/profile`, page not built yet) and Sign out (redirects to `/sign-in`). Reusable `UserAvatar` (`src/components/shared/`) with `getInitials` (`src/lib/user.ts`). Form ids use `useId()` (Next keeps previous routes mounted, so static ids collided). Added shadcn label + dropdown-menu. `src/lib/mock-data.ts` is now unused.
+- **2026-11-16** — Email Verification on Register (completed, branch `feature/email-verification`): Credentials registration sends a verification link via Resend (`resend`; `src/lib/email.ts`, env `RESEND_API_KEY`, optional `EMAIL_FROM` and `APP_URL` — links use `APP_URL`, never the request host). `src/lib/verification.ts` stores a SHA-256 hash of a random token in `VerificationToken` (24h expiry, one active token per email, single use); `GET /api/auth/verify-email` consumes it, sets `User.emailVerified` and redirects to `/sign-in` or `/verify-email` (invalid/expired state with resend form). Register shows a "Check your email" card (`CheckEmailCard`) instead of redirecting; the account is kept if sending fails. Credentials `authorize` throws `EmailNotVerifiedError` (`src/lib/auth-errors.ts`) after a correct password for unverified users, and the sign-in form offers to resend. `resendVerificationEmail` server action never reveals whether an email exists and has a 60s cooldown. GitHub OAuth unaffected; no migration. Added `scripts/delete-users.ts` (dry run by default, `--confirm` deletes all users except the demo user).
