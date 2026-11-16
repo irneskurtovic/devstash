@@ -41,7 +41,9 @@ export function SignInForm() {
       ? "Password updated. Sign in with your new password."
       : searchParams.has("registered")
         ? "Account created. You can sign in now."
-        : null;
+        : searchParams.has("deleted")
+          ? "Your account has been deleted."
+          : null;
 
   const [state, formAction, pending] = useActionState(signInWithCredentials, INITIAL_STATE);
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});

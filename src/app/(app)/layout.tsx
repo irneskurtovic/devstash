@@ -4,9 +4,9 @@ import { SidebarUserSection } from "@/components/dashboard/SidebarUserSection";
 import { TopBar } from "@/components/dashboard/TopBar";
 import { SidebarInset, SidebarProvider, SidebarSeparator } from "@/components/ui/sidebar";
 
-export default function DashboardLayout({
+export default function AppLayout({
   children,
-}: LayoutProps<"/dashboard">) {
+}: { children: React.ReactNode }) {
   return (
     <SidebarProvider className="h-dvh">
       <AppSidebar footer={<SidebarUserSection />}>

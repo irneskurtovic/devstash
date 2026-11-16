@@ -1,12 +1,26 @@
-# Current Feature
+# Current Feature: Profile Page
 
 ## Status
 
-Completed
+In Progress
 
 ## Goals
 
+- `/profile` route, protected (signed-out users redirected to `/sign-in`)
+- User info: email, name, avatar (GitHub image if available, otherwise initials from name/email), account creation date
+- Usage stats: total items, total collections, and per-type breakdown (snippets, prompts, commands, notes, links, files, images)
+- Change password action, shown only for email/password users (not GitHub OAuth-only)
+- Delete account action with a confirmation dialog
+- Follow existing codebase patterns for data fetching and components
+
 ## Notes
+
+- Spec: `context/features/profile-spec.md`
+- Avatar: reuse `UserAvatar` (`src/components/shared/`) and `getInitials` (`src/lib/user.ts`)
+- Sidebar user dropdown already links to `/profile`
+- Change password visibility: user has a `password` set (credentials user)
+- Delete account needs a confirmation dialog to prevent accidental deletion
+- Route must require authentication (add to `src/proxy.ts` matcher)
 
 ## History
 
