@@ -1,5 +1,6 @@
 import { AppSidebar } from "@/components/dashboard/AppSidebar";
 import { SidebarCollectionsSection, SidebarTypesSection } from "@/components/dashboard/SidebarSections";
+import { SidebarUserSection } from "@/components/dashboard/SidebarUserSection";
 import { TopBar } from "@/components/dashboard/TopBar";
 import { SidebarInset, SidebarProvider, SidebarSeparator } from "@/components/ui/sidebar";
 
@@ -8,7 +9,7 @@ export default function DashboardLayout({
 }: LayoutProps<"/dashboard">) {
   return (
     <SidebarProvider className="h-dvh">
-      <AppSidebar>
+      <AppSidebar footer={<SidebarUserSection />}>
         <SidebarTypesSection />
         <SidebarSeparator className="mx-0" />
         <SidebarCollectionsSection />

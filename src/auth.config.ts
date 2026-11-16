@@ -18,6 +18,10 @@ export default {
       authorize: () => null,
     }),
   ],
+  pages: {
+    signIn: "/sign-in",
+    error: "/sign-in",
+  },
   callbacks: {
     session({ session, token }) {
       if (token.sub) {

@@ -1,12 +1,30 @@
-# Current Feature
+# Current Feature: Auth Phase 3 — Sign In, Register & Sign Out UI
 
 ## Status
 
-Completed
+In Progress
 
 ## Goals
 
+- Custom `/sign-in` page replaces the NextAuth default: email + password fields, "Sign in with GitHub" button, link to `/register`, form validation and error display (incl. invalid credentials)
+- Custom `/register` page: name, email, password, confirm password; client validation (email format, passwords match); submits to `POST /api/auth/register`; shows API errors; redirects to `/sign-in` on success
+- Auth.js configured to use the custom sign-in page (`pages.signIn`), and `src/proxy.ts` redirects signed-out users to `/sign-in` with `callbackUrl`
+- Sidebar footer shows the signed-in user's avatar and name from the session (replaces mock data)
+- Reusable avatar component: GitHub `image` when present, otherwise initials from the name (e.g. "Brad Traversy" → "BT")
+- Avatar click opens a dropdown with "Sign out"; signing out logs the user out and redirects
+- Profile link to `/profile` from the sidebar footer
+- GitHub and email/password sign-in both still work end to end
+
 ## Notes
+
+- Spec: `context/features/auth-phase-3-spec.md`
+- Route is `/register` per the spec (project overview lists `/sign-up`)
+- Reuse `registerSchema` / `signInSchema` from `src/lib/validations/auth.ts` for client-side validation
+- Spec ambiguity: avatar click both "opens dropdown with Sign out" and "goes to /profile". Plan: avatar opens the dropdown, which holds a "Profile" link (`/profile`) and "Sign out". `/profile` page itself is not in scope (current footer links to `/settings`)
+- Spec testing mentions "avatar in top bar"; requirements say bottom of sidebar — implement in the sidebar footer
+- Initials fallback: first letter of the first and last words of the name; fall back to email's first letter when no name
+- Use shadcn components (Card, Input, Button, Label, DropdownMenu, Avatar); add missing ones via shadcn CLI
+- Dashboard data is still scoped to the demo user — switching queries to the session user is out of scope
 
 ## History
 
