@@ -134,6 +134,13 @@ export async function updateItem(id: string, data: UpdateItemData): Promise<Item
   return toItemDetail(item);
 }
 
+// Deletes the item only if the current user owns it; collection and tag links cascade.
+// Returns false when no matching item exists.
+export async function deleteItem(id: string): Promise<boolean> {
+  const { count } = await prisma.item.deleteMany({ where: { ...userScope, id } });
+  return count > 0;
+}
+
 export async function getItemStats(): Promise<ItemStats> {
   const [total, favorites] = await Promise.all([
     prisma.item.count({ where: userScope }),

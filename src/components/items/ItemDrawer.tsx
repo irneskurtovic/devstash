@@ -24,6 +24,7 @@ interface ItemDrawerProps {
   detail: ItemDetail | null;
   error: string | null;
   onItemUpdated: (item: ItemDetail) => void;
+  onItemDeleted: () => void;
 }
 
 interface PanelProps {
@@ -31,6 +32,7 @@ interface PanelProps {
   detail: ItemDetail | null;
   error: string | null;
   onItemUpdated: (item: ItemDetail) => void;
+  onItemDeleted: () => void;
 }
 
 function DrawerHeader({ summary, detail }: { summary: ItemSummary; detail: ItemDetail | null }) {
@@ -52,7 +54,7 @@ function DrawerHeader({ summary, detail }: { summary: ItemSummary; detail: ItemD
   );
 }
 
-function DrawerBody({ summary, detail, error }: Omit<PanelProps, "onItemUpdated">) {
+function DrawerBody({ summary, detail, error }: Pick<PanelProps, "summary" | "detail" | "error">) {
   return (
     <div className="flex-1 space-y-6 overflow-y-auto px-4 pb-6">
       {summary.description && (
@@ -80,7 +82,7 @@ function DrawerBody({ summary, detail, error }: Omit<PanelProps, "onItemUpdated"
   );
 }
 
-function ItemDrawerPanel({ summary, detail, error, onItemUpdated }: PanelProps) {
+function ItemDrawerPanel({ summary, detail, error, onItemUpdated, onItemDeleted }: PanelProps) {
   const [editing, setEditing] = useState(false);
 
   function handleSaved(item: ItemDetail) {
@@ -95,7 +97,12 @@ function ItemDrawerPanel({ summary, detail, error, onItemUpdated }: PanelProps) 
         <ItemEditForm item={detail} onCancel={() => setEditing(false)} onSaved={handleSaved} />
       ) : (
         <>
-          <ItemDrawerActions summary={summary} detail={detail} onEdit={() => setEditing(true)} />
+          <ItemDrawerActions
+            summary={summary}
+            detail={detail}
+            onEdit={() => setEditing(true)}
+            onDeleted={onItemDeleted}
+          />
           <DrawerBody summary={summary} detail={detail} error={error} />
         </>
       )}
