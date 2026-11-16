@@ -1,34 +1,12 @@
-# Current Feature: Rate Limiting for Auth
+# Current Feature
 
 ## Status
 
-In Progress
+Completed
 
 ## Goals
 
-- Reusable `src/lib/rate-limit.ts` using Upstash Redis (`@upstash/redis` + `@upstash/ratelimit`), sliding window algorithm, returning `{ success, remaining, reset }`
-- Client IP taken from `x-forwarded-for` (first entry), falling back to other request info; IP combined with the lowercased email where the spec says so
-- Limits enforced:
-  - Credentials sign-in: 5 attempts / 15 min, keyed by IP + email
-  - Register: 3 attempts / 1 hour, keyed by IP
-  - Forgot password: 3 attempts / 1 hour, keyed by IP
-  - Reset password: 5 attempts / 15 min, keyed by IP
-  - Resend verification: 3 attempts / 15 min, keyed by IP + email
-- API routes return 429 with `{ error: "Too many attempts. Please try again in X minutes." }` and a `Retry-After` header
-- Server actions return the same message in their `{ success, data, error }` state
-- Frontend shows the rate-limit error as a toast notification
-- Fails open (request allowed, error logged) when Upstash is unavailable or not configured
-- `npm run build` passes
-
 ## Notes
-
-- Spec: `context/features/rate-limiting-spec.md`
-- Env: `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` (neither is set up yet)
-- The spec lists API paths, but only `/api/auth/register` is an API route here. Sign-in (`signInWithCredentials`), forgot password (`requestPasswordResetEmail`), reset password (`resetPasswordWithToken`) and resend verification (`resendVerificationEmail`) are server actions in `src/actions/auth.ts`. Limit those inside the actions, reading the IP with `headers()` from `next/headers`.
-- Login: limiting inside `signInWithCredentials` before calling `signIn("credentials")` avoids a custom NextAuth handler. Calls straight to `/api/auth/callback/credentials` would skip the action, so also check in the Credentials `authorize` in `src/auth.ts` (or make sure only one of the two counts each attempt).
-- Forgot password and resend verification already have a 60s per-email cooldown. Keep it, and don't let the rate-limit message reveal whether an account exists.
-- Sonner (toast) isn't installed yet; add it with shadcn and mount `<Toaster />` in the root layout.
-- Later: rate limiting middleware for a cleaner setup.
 
 ## History
 
@@ -52,3 +30,4 @@ In Progress
 - **2026-11-16** — Email Verification Toggle (completed, branch `feature/email-verification-toggle`): env `EMAIL_VERIFICATION_ENABLED` (exported from `src/lib/verification.ts`, read once at server start) turns email verification off only when exactly `"false"`; unset means on, so production stays protected. Needed because Resend has no verified domain yet (its test sender only delivers to the account owner); local `.env` sets it to `false`. When off: `POST /api/auth/register` sends no email and returns `verificationRequired: false`, so `RegisterForm` redirects to `/sign-in?registered=1` ("Account created" message restored in `SignInForm`); `authorize` skips the `emailVerified` check; `resendVerificationEmail` is a no-op; `RESEND_API_KEY` is not needed. Users registered while off keep `emailVerified = null` and will be asked to verify if it is turned back on.
 - **2026-11-16** — Forgot Password (completed, branch `feature/forgot-password`): "Forgot password?" link on `/sign-in` → `/forgot-password` (email form, identical "If an account exists…" message for every email; only credentials users get a link; 60s cooldown) → emailed `/reset-password?token=…` link built from `APP_URL`. Tokens reuse `VerificationToken` with identifier `password-reset:<email>`: SHA-256 hash stored, 1h expiry, single use, new request replaces the old one; reset and verification tokens are rejected by each other's flows. `src/lib/password-reset.ts` (`requestPasswordReset`, `getResetTokenStatus`, `resetPassword`), server actions `requestPasswordResetEmail` / `resetPasswordWithToken` in `src/actions/auth.ts`, `forgotPasswordSchema` / `resetPasswordSchema` (8–72 chars, must match). Reset page checks the token server-side before showing the form (`ResetLinkError` for invalid/expired); success hashes with bcryptjs (12 rounds), consumes the token in a transaction, marks an unverified email verified, and redirects to `/sign-in?reset=1`. Send failures are logged, not shown (no account enumeration); in development the reset link is logged to the server console. Shared `generateToken` / `hashToken` in `src/lib/tokens.ts`; `src/lib/email.ts` now builds both emails from one `sendActionEmail` template. Existing JWT sessions are not revoked on reset. No migration.
 - **2026-11-16** — Profile Page (completed, branch `feature/profile-page`): `/profile` page protected by the proxy (matcher now `/dashboard/:path*` and `/profile/:path*`). The sidebar layout moved into an `(app)` route group (`src/app/(app)/layout.tsx`) shared by `/dashboard` and `/profile`; URLs unchanged. Data is scoped to the signed-in user's `session.user.id` (dashboard and sidebar still use the demo user): `getProfileUser` / `getProfileStats` in `src/lib/db/profile.ts` return name, email, image, `createdAt`, `hasPassword`, item and collection totals, and counts for all 7 system types in canonical order; types in `src/types/profile.ts`. `ProfileInfo` (reuses `UserAvatar`, `formatJoinedDate` in `src/lib/user.ts`) and `ProfileStatsSection` in `src/components/profile/`. Change password (credentials users only): `ChangePasswordForm` opens from a button, client + server validation with `changePasswordSchema` (current password required, new 8–72 chars, must match, must differ), `changePasswordAction` in `src/actions/profile.ts` → `changePassword` in `src/lib/account.ts` (bcrypt check, hash with 12 rounds, clears pending password-reset tokens in the same transaction). Delete account: `DeleteAccountDialog` (shadcn AlertDialog, added) → `deleteAccountAction` → `deleteAccount` deletes the email-keyed verification/reset tokens and the user (relations cascade), then signs out to `/sign-in?deleted=1` ("Your account has been deleted."). `StatCard` is exported and takes a rendered `icon: ReactNode`; a Lucide component prop caused "Functions cannot be passed to Client Components" in dev after the route move. No migration.
+- **2026-11-16** — Rate Limiting for Auth (completed, branch `feature/rate-limiting`): Upstash Redis (`@upstash/redis` + `@upstash/ratelimit`) sliding-window limits in `src/lib/rate-limit.ts` (`rateLimit`, `peekRateLimit`, `getClientIp` from first `x-forwarded-for` entry then `x-real-ip`, `rateLimitKey` with lowercased email, `rateLimitMessage`, `retryAfterSeconds`; 2s timeout). Fails open with a logged warning when `UPSTASH_REDIS_REST_URL` / `UPSTASH_REDIS_REST_TOKEN` are unset or Upstash errors. Credentials sign-in 5/15 min by IP + email, enforced in `authorize` (`src/auth.ts`; Auth.js forwards the action's headers) so direct `/api/auth/callback/credentials` calls are covered and each attempt counts once; it throws `RateLimitedError` (`rate_limited`, `src/lib/auth-errors.ts`) and `signInWithCredentials` reads the reset time with `peekRateLimit` (no extra count). Every attempt counts, including successes; invalid input does not. `POST /api/auth/register` 3/1 h by IP → 429 with `Retry-After`. Server actions: forgot password 3/1 h (IP), reset password 5/15 min (IP), resend verification 3/15 min (IP + email; skipped when verification is off); existing 60s per-email cooldowns kept, messages don't reveal accounts. Action states gained optional `rateLimited`; forms show it as a toast via `useRateLimitToast` (`src/hooks/`) instead of the inline alert, and `RegisterForm` toasts on 429. Added shadcn Sonner (`<Toaster theme="dark" richColors position="top-center" />` in the root layout; pulled in `next-themes`). Counters persist in Redis across server restarts. Message: "Too many attempts. Please try again in X minutes."
