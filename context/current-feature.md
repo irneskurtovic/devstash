@@ -1,12 +1,27 @@
-# Current Feature
+# Current Feature: Item Drawer
 
 ## Status
 
-Not Started
+In Progress
 
 ## Goals
 
+- Clicking an `ItemCard` opens a right-side shadcn `Sheet` drawer with that item's full details (no page navigation; this is the item detail view)
+- Works on both `/dashboard` and `/items/[type]`
+- Client wrapper component manages drawer state, since the pages are server components
+- Action bar: Favorite (star, yellow when active), Pin, Copy, Edit (pencil), and Delete (trash, right-aligned) — layout per screenshot
+- Full item detail (content, collections, language, etc.) fetched on click from `GET /api/items/[id]`, with an auth check
+- Query function for item detail lives in `src/lib/db/items.ts` and is called by the API route
+- Skeleton/loading state in the drawer while fetching
+- Feels snappy
+
 ## Notes
+
+- Spec: `context/features/item-drawer-spec.md`
+- Visual reference: `context/screenshots/dashboard-ui-drawer.png`
+- Card data (title, description, tags, etc.) still comes from the server components as before
+- Display only for now: code editor and item-specific extras come later
+- Enforce ownership on the detail query (item must belong to the current user; other users' items → 404)
 
 ## History
 

@@ -5,7 +5,7 @@ import { SYSTEM_ITEM_TYPES, itemTypeSlug } from "@/lib/constants/item-types";
 import { prisma } from "@/lib/prisma";
 import { userScope } from "@/lib/db/current-user";
 import { itemTypeSelect } from "@/lib/db/item-types";
-import type { ItemStats, ItemSummary, SidebarItemType } from "@/types/item";
+import type { ItemDetail, ItemStats, ItemSummary, SidebarItemType } from "@/types/item";
 
 const itemSummarySelect = {
   id: true,
@@ -59,6 +59,38 @@ export async function getItemsByType(typeName: string): Promise<ItemSummary[]> {
     orderBy: recencyOrder,
   });
   return items.map(toItemSummary);
+}
+
+const itemDetailSelect = {
+  ...itemSummarySelect,
+  contentType: true,
+  content: true,
+  language: true,
+  url: true,
+  fileUrl: true,
+  fileName: true,
+  updatedAt: true,
+  collections: {
+    select: { collection: { select: { id: true, name: true } } },
+    orderBy: { collection: { name: "asc" } },
+  },
+} satisfies Prisma.ItemSelect;
+
+// One of the user's items with everything the item drawer shows; null if missing or not owned.
+export async function getItemDetail(id: string): Promise<ItemDetail | null> {
+  const item = await prisma.item.findFirst({
+    where: { ...userScope, id },
+    select: itemDetailSelect,
+  });
+  if (!item) return null;
+
+  const { itemType, tags, collections, ...rest } = item;
+  return {
+    ...rest,
+    type: itemType,
+    tags: tags.map(({ tag }) => tag.name),
+    collections: collections.map(({ collection }) => collection),
+  };
 }
 
 export async function getItemStats(): Promise<ItemStats> {
