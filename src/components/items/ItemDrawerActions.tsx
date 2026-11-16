@@ -11,10 +11,11 @@ import type { ItemDetail, ItemSummary } from "@/types/item";
 interface ItemDrawerActionsProps {
   summary: ItemSummary;
   detail: ItemDetail | null;
+  onEdit: () => void;
 }
 
-// Favorite, Pin, Edit and Delete only display state for now; their mutations come with item editing.
-export function ItemDrawerActions({ summary, detail }: ItemDrawerActionsProps) {
+// Favorite, Pin and Delete only display state for now.
+export function ItemDrawerActions({ summary, detail, onEdit }: ItemDrawerActionsProps) {
   const copyText = detail ? getItemCopyText(detail) : null;
 
   async function handleCopy() {
@@ -47,7 +48,7 @@ export function ItemDrawerActions({ summary, detail }: ItemDrawerActionsProps) {
         Copy
       </Button>
       <div className="ml-auto flex items-center gap-1">
-        <Button variant="ghost" size="sm">
+        <Button variant="ghost" size="sm" onClick={onEdit} disabled={!detail}>
           <Pencil />
           Edit
         </Button>

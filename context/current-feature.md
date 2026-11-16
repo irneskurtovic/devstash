@@ -1,12 +1,32 @@
-# Current Feature
+# Current Feature: Item Drawer Edit Mode
 
 ## Status
 
-Not Started
+In Progress
 
 ## Goals
 
+- Edit button (pencil) switches the open item drawer from view mode to edit mode inline; the same drawer stays open
+- In edit mode the action bar is replaced by Save and Cancel; Cancel discards changes and returns to view mode
+- Save persists via server action, returns to view mode and refreshes the drawer from the returned `ItemDetail` (no second fetch), then `router.refresh()` so the card lists update
+- Toast on save success or error
+- Editable for all types: Title (required), Description (textarea, optional), Tags (comma-separated input → tag array)
+- Type-specific fields: Content textarea (snippet, prompt, command, note), Language input (snippet, command), URL input (link)
+- Display only in edit mode: item type, collections, created/updated dates
+- Zod schema for the update payload: `title` trimmed non-empty; `description`, `content`, `language` string or null (optional); `url` valid URL or null (optional); `tags` array of trimmed non-empty strings
+- Server action `updateItem(itemId, data)` in `src/actions/items.ts`: Zod validation, `auth()` session, ownership check, `{ success, data, error }` with Zod errors returned for display
+- Query function `updateItem` in `src/lib/db/items.ts`: replaces all tags (disconnect existing, connect-or-create new), returns the updated `ItemDetail`
+- Client guard: Save disabled while the title is empty
+
 ## Notes
+
+- Spec: `context/features/item-drawer-edit-spec.md`
+- Controlled inputs with local state, no form library
+- Content is a plain textarea, not a code editor (comes later)
+- No shadcn Textarea component in the project yet; add it via the shadcn CLI
+- Tags are per user (`@@unique([userId, name])`), so connect-or-create needs the owner's `userId`
+- Data is still scoped to the demo user (`userScope`), matching the cards and drawer; ownership check uses the same scope
+- Unit tests for the Zod schema, tag parsing and the server action (mocked `@/auth` and DB helper)
 
 ## History
 

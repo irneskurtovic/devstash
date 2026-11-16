@@ -1,45 +1,36 @@
 "use client";
 
-import { Calendar, FolderOpen, Tag } from "lucide-react";
+import { useState } from "react";
+import { Tag } from "lucide-react";
 
 import { ItemDrawerActions } from "@/components/items/ItemDrawerActions";
 import { ItemDrawerContent } from "@/components/items/ItemDrawerContent";
+import { ItemDrawerMeta } from "@/components/items/ItemDrawerMeta";
+import { ItemDrawerSection } from "@/components/items/ItemDrawerSection";
+import { ItemEditForm } from "@/components/items/ItemEditForm";
 import { Badge } from "@/components/ui/badge";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
-import { Skeleton } from "@/components/ui/skeleton";
 import { itemTypeLabel } from "@/lib/constants/item-types";
 import { getItemTypeStyle } from "@/lib/item-type-styles";
-import { formatItemLongDate } from "@/lib/items";
 import { cn } from "@/lib/utils";
 import type { ItemDetail, ItemSummary } from "@/types/item";
 
 interface ItemDrawerProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  // Changes every time an item is opened, so edit mode resets.
+  openKey: number;
   summary: ItemSummary | null;
   detail: ItemDetail | null;
   error: string | null;
+  onItemUpdated: (item: ItemDetail) => void;
 }
 
-function Section({ title, icon, children }: { title: string; icon?: React.ReactNode; children: React.ReactNode }) {
-  return (
-    <section className="space-y-2">
-      <h3 className="flex items-center gap-2 text-sm font-medium text-muted-foreground">
-        {icon}
-        {title}
-      </h3>
-      {children}
-    </section>
-  );
-}
-
-function DetailRow({ label, date }: { label: string; date: Date | undefined }) {
-  return (
-    <div className="flex items-center justify-between gap-4">
-      <dt className="text-muted-foreground">{label}</dt>
-      <dd>{date ? formatItemLongDate(date) : <Skeleton className="h-4 w-28" />}</dd>
-    </div>
-  );
+interface PanelProps {
+  summary: ItemSummary;
+  detail: ItemDetail | null;
+  error: string | null;
+  onItemUpdated: (item: ItemDetail) => void;
 }
 
 function DrawerHeader({ summary, detail }: { summary: ItemSummary; detail: ItemDetail | null }) {
@@ -61,19 +52,19 @@ function DrawerHeader({ summary, detail }: { summary: ItemSummary; detail: ItemD
   );
 }
 
-function DrawerBody({ summary, detail, error }: Omit<ItemDrawerProps, "open" | "onOpenChange"> & { summary: ItemSummary }) {
+function DrawerBody({ summary, detail, error }: Omit<PanelProps, "onItemUpdated">) {
   return (
     <div className="flex-1 space-y-6 overflow-y-auto px-4 pb-6">
       {summary.description && (
-        <Section title="Description">
+        <ItemDrawerSection title="Description">
           <p>{summary.description}</p>
-        </Section>
+        </ItemDrawerSection>
       )}
 
       <ItemDrawerContent detail={detail} error={error} />
 
       {summary.tags.length > 0 && (
-        <Section title="Tags" icon={<Tag className="size-4" />}>
+        <ItemDrawerSection title="Tags" icon={<Tag className="size-4" />}>
           <div className="flex flex-wrap gap-1.5">
             {summary.tags.map((tag) => (
               <Badge key={tag} variant="secondary">
@@ -81,46 +72,42 @@ function DrawerBody({ summary, detail, error }: Omit<ItemDrawerProps, "open" | "
               </Badge>
             ))}
           </div>
-        </Section>
+        </ItemDrawerSection>
       )}
 
-      <Section title="Collections" icon={<FolderOpen className="size-4" />}>
-        {!detail ? (
-          !error && <Skeleton className="h-6 w-32" />
-        ) : detail.collections.length > 0 ? (
-          <div className="flex flex-wrap gap-1.5">
-            {detail.collections.map((collection) => (
-              <Badge key={collection.id} variant="outline">
-                {collection.name}
-              </Badge>
-            ))}
-          </div>
-        ) : (
-          <p className="text-muted-foreground">Not in any collection.</p>
-        )}
-      </Section>
-
-      <Section title="Details" icon={<Calendar className="size-4" />}>
-        <dl className="space-y-2">
-          <DetailRow label="Created" date={summary.createdAt} />
-          <DetailRow label="Updated" date={detail?.updatedAt} />
-        </dl>
-      </Section>
+      <ItemDrawerMeta createdAt={summary.createdAt} detail={detail} error={error} />
     </div>
   );
 }
 
-export function ItemDrawer({ open, onOpenChange, summary, detail, error }: ItemDrawerProps) {
+function ItemDrawerPanel({ summary, detail, error, onItemUpdated }: PanelProps) {
+  const [editing, setEditing] = useState(false);
+
+  function handleSaved(item: ItemDetail) {
+    onItemUpdated(item);
+    setEditing(false);
+  }
+
+  return (
+    <>
+      <DrawerHeader summary={summary} detail={detail} />
+      {editing && detail ? (
+        <ItemEditForm item={detail} onCancel={() => setEditing(false)} onSaved={handleSaved} />
+      ) : (
+        <>
+          <ItemDrawerActions summary={summary} detail={detail} onEdit={() => setEditing(true)} />
+          <DrawerBody summary={summary} detail={detail} error={error} />
+        </>
+      )}
+    </>
+  );
+}
+
+export function ItemDrawer({ open, onOpenChange, openKey, summary, ...panelProps }: ItemDrawerProps) {
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent side="right" className="data-[side=right]:w-full data-[side=right]:sm:max-w-xl">
-        {summary && (
-          <>
-            <DrawerHeader summary={summary} detail={detail} />
-            <ItemDrawerActions summary={summary} detail={detail} />
-            <DrawerBody summary={summary} detail={detail} error={error} />
-          </>
-        )}
+        {summary && <ItemDrawerPanel key={openKey} summary={summary} {...panelProps} />}
       </SheetContent>
     </Sheet>
   );

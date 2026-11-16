@@ -1,9 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const findFirst = vi.fn();
-vi.mock("@/lib/prisma", () => ({ prisma: { item: { findFirst } } }));
+const update = vi.fn();
+vi.mock("@/lib/prisma", () => ({ prisma: { item: { findFirst, update } } }));
 
-const { getItemDetail } = await import("@/lib/db/items");
+const { getItemDetail, updateItem } = await import("@/lib/db/items");
 const { userScope } = await import("@/lib/db/current-user");
 
 const createdAt = new Date("2026-01-15T10:00:00.000Z");
@@ -31,6 +32,7 @@ const row = {
 
 beforeEach(() => {
   findFirst.mockReset();
+  update.mockReset();
 });
 
 describe("getItemDetail", () => {
@@ -72,5 +74,70 @@ describe("getItemDetail", () => {
     findFirst.mockResolvedValue({ ...row, collections: [] });
     const item = await getItemDetail("item_1");
     expect(item?.collections).toEqual([]);
+  });
+});
+
+describe("updateItem", () => {
+  const data = {
+    title: "New title",
+    description: null,
+    content: "new content",
+    language: "ts",
+    url: "https://example.com",
+    tags: ["react", "new-tag"],
+  };
+
+  function existing(typeName: string) {
+    findFirst.mockResolvedValue({ userId: "user_1", itemType: { name: typeName } });
+    update.mockResolvedValue(row);
+  }
+
+  it("returns null without updating when the item is missing or not owned", async () => {
+    findFirst.mockResolvedValue(null);
+    await expect(updateItem("other_users_item", data)).resolves.toBeNull();
+    expect(findFirst).toHaveBeenCalledWith(expect.objectContaining({ where: { ...userScope, id: "other_users_item" } }));
+    expect(update).not.toHaveBeenCalled();
+  });
+
+  it("replaces all tags, connecting or creating them for the owner", async () => {
+    existing("snippet");
+    await updateItem("item_1", data);
+    const { tags } = update.mock.calls[0][0].data;
+    expect(tags.deleteMany).toEqual({});
+    expect(tags.create).toEqual(
+      ["react", "new-tag"].map((name) => ({
+        tag: {
+          connectOrCreate: {
+            where: { userId_name: { userId: "user_1", name } },
+            create: { name, user: { connect: { id: "user_1" } } },
+          },
+        },
+      })),
+    );
+  });
+
+  it("writes content and language for snippets but not the URL", async () => {
+    existing("snippet");
+    await updateItem("item_1", data);
+    const written = update.mock.calls[0][0].data;
+    expect(written).toMatchObject({ title: "New title", description: null, content: "new content", language: "ts" });
+    expect(written).not.toHaveProperty("url");
+  });
+
+  it("writes only the URL for links", async () => {
+    existing("link");
+    await updateItem("item_1", data);
+    const written = update.mock.calls[0][0].data;
+    expect(written.url).toBe("https://example.com");
+    expect(written).not.toHaveProperty("content");
+    expect(written).not.toHaveProperty("language");
+  });
+
+  it("returns the updated item in drawer shape", async () => {
+    existing("snippet");
+    const item = await updateItem("item_1", data);
+    expect(item?.tags).toEqual(["auth", "react"]);
+    expect(item?.collections).toEqual([{ id: "col_1", name: "React Patterns" }]);
+    expect(update).toHaveBeenCalledWith(expect.objectContaining({ where: { id: "item_1" } }));
   });
 });
