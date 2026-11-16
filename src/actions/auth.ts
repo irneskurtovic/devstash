@@ -7,7 +7,7 @@ import { EMAIL_NOT_VERIFIED } from "@/lib/auth-errors";
 import { safeCallbackUrl } from "@/lib/auth-redirect";
 import { prisma } from "@/lib/prisma";
 import { resendVerificationSchema, signInSchema } from "@/lib/validations/auth";
-import { sendVerification, sentRecently } from "@/lib/verification";
+import { EMAIL_VERIFICATION_ENABLED, sendVerification, sentRecently } from "@/lib/verification";
 
 export interface SignInState {
   success: boolean;
@@ -69,6 +69,10 @@ export async function resendVerificationEmail(
   const parsed = resendVerificationSchema.safeParse({ email });
   if (!parsed.success) {
     return { success: false, data: { email }, error: parsed.error.issues[0]?.message ?? "Invalid input" };
+  }
+
+  if (!EMAIL_VERIFICATION_ENABLED) {
+    return { success: true, data: { email: parsed.data.email }, error: null };
   }
 
   try {
