@@ -4,7 +4,6 @@ import type { ReactNode } from "react";
 import Link from "next/link";
 import { Layers } from "lucide-react";
 
-import { SidebarUser } from "@/components/dashboard/SidebarUser";
 import {
   Sidebar,
   SidebarContent,
@@ -16,7 +15,6 @@ import {
   SidebarRail,
   SidebarTrigger,
 } from "@/components/ui/sidebar";
-import { currentUser } from "@/lib/mock-data";
 
 function SidebarBrand() {
   return (
@@ -33,8 +31,14 @@ function SidebarBrand() {
   );
 }
 
-// `children` holds the server-rendered sidebar sections (types, collections).
-export function AppSidebar({ children }: { children: ReactNode }) {
+interface AppSidebarProps {
+  // Server-rendered sidebar sections (types, collections).
+  children: ReactNode;
+  // Server-rendered signed-in user.
+  footer: ReactNode;
+}
+
+export function AppSidebar({ children, footer }: AppSidebarProps) {
   return (
     <Sidebar collapsible="icon">
       <SidebarHeader>
@@ -48,7 +52,7 @@ export function AppSidebar({ children }: { children: ReactNode }) {
       </SidebarHeader>
       <SidebarContent>{children}</SidebarContent>
       <SidebarFooter className="border-t">
-        <SidebarUser user={currentUser} />
+        {footer}
       </SidebarFooter>
       <SidebarRail />
     </Sidebar>

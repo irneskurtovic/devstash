@@ -1,52 +1,80 @@
 "use client";
 
+import { useTransition } from "react";
 import Link from "next/link";
-import { Settings } from "lucide-react";
+import { ChevronsUpDown, LogOut, User } from "lucide-react";
 
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { signOutUser } from "@/actions/auth";
+import { UserAvatar } from "@/components/shared/UserAvatar";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuGroup,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import {
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
   useSidebar,
 } from "@/components/ui/sidebar";
-import type { MockUser } from "@/lib/mock-data";
 
-interface SidebarUserProps {
-  user: MockUser;
+export interface SidebarUserData {
+  name: string | null;
+  email: string | null;
+  image: string | null;
 }
 
-function getInitials(name: string): string {
-  return name
-    .split(" ")
-    .map((part) => part[0])
-    .join("")
-    .slice(0, 2)
-    .toUpperCase();
+interface SidebarUserProps {
+  user: SidebarUserData;
 }
 
 export function SidebarUser({ user }: SidebarUserProps) {
-  const { setOpenMobile } = useSidebar();
+  const { isMobile, setOpenMobile } = useSidebar();
+  const [signingOut, startSignOut] = useTransition();
+  const displayName = user.name ?? user.email ?? "Account";
 
   return (
     <SidebarMenu>
       <SidebarMenuItem>
-        <SidebarMenuButton
-          size="lg"
-          tooltip={user.name}
-          render={<Link href="/settings" />}
-          onClick={() => setOpenMobile(false)}
-        >
-          <Avatar className="size-8">
-            {user.image && <AvatarImage src={user.image} alt={user.name} />}
-            <AvatarFallback>{getInitials(user.name)}</AvatarFallback>
-          </Avatar>
-          <div className="grid flex-1 text-left leading-tight">
-            <span className="truncate font-medium">{user.name}</span>
-            <span className="truncate text-xs text-muted-foreground">{user.email}</span>
-          </div>
-          <Settings className="ml-auto text-muted-foreground" />
-        </SidebarMenuButton>
+        <DropdownMenu>
+          <DropdownMenuTrigger
+            render={<SidebarMenuButton size="lg" aria-label="Account menu" className="data-popup-open:bg-sidebar-accent" />}
+          >
+            <UserAvatar name={user.name} email={user.email} image={user.image} className="size-8" />
+            <div className="grid flex-1 text-left leading-tight">
+              <span className="truncate font-medium">{displayName}</span>
+              {user.email && <span className="truncate text-xs text-muted-foreground">{user.email}</span>}
+            </div>
+            <ChevronsUpDown className="ml-auto text-muted-foreground" />
+          </DropdownMenuTrigger>
+          <DropdownMenuContent
+            side={isMobile ? "top" : "right"}
+            align="end"
+            sideOffset={8}
+            className="w-56"
+          >
+            <DropdownMenuGroup>
+              <DropdownMenuLabel className="truncate">{user.email ?? displayName}</DropdownMenuLabel>
+            </DropdownMenuGroup>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem render={<Link href="/profile" />} onClick={() => setOpenMobile(false)}>
+              <User />
+              Profile
+            </DropdownMenuItem>
+            <DropdownMenuItem
+              variant="destructive"
+              disabled={signingOut}
+              onClick={() => startSignOut(() => signOutUser())}
+            >
+              <LogOut />
+              {signingOut ? "Signing out…" : "Sign out"}
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
       </SidebarMenuItem>
     </SidebarMenu>
   );
