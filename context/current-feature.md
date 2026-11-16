@@ -1,32 +1,12 @@
-# Current Feature: Item Create
+# Current Feature
 
 ## Status
 
-In Progress
+Not Started
 
 ## Goals
 
-- "New Item" button in the top bar (`src/components/dashboard/TopBar.tsx`) opens a shadcn `Dialog` (add via shadcn CLI; only `AlertDialog` is installed today)
-- Type selector with the 5 free system types: snippet, prompt, command, note, link (default snippet)
-- Fields shown based on the selected type:
-  - All types: Title (required), Description, Tags (comma-separated, parsed with existing `parseTags`)
-  - snippet / command: Content, Language
-  - prompt / note: Content
-  - link: URL (required)
-  - Reuse `editableItemFields(typeName)` to decide which fields show
-- Zod schema `createItemSchema` in `src/lib/validations/items.ts` (reuse the `updateItemSchema` field rules; type limited to the 5 creatable types; URL required for links)
-- Server action `createItem(data)` in `src/actions/items.ts`: `auth()`, Zod parse, `{ success, data, error, fieldErrors }` (same shape as `updateItem`), field errors shown under inputs
-- Query `createItem(data)` in `src/lib/db/items.ts`: creates the item for the current user (still the demo user via `userScope`), connects the system item type, sets `contentType` from the type, connects-or-creates tags per user, returns the created item
-- On success: toast ("Item created"), close the dialog, reset the form and `router.refresh()` so dashboard, `/items/[type]` and sidebar counts update
-- On failure: keep the dialog open with entered values and show the error (toast or field errors)
-- Unit tests for the schema, server action (mock `@/auth` and DB helper) and query (Prisma mocked)
-
 ## Notes
-
-- File and image types are excluded (Pro + uploads not built yet).
-- Fields hidden for the selected type are not sent / ignored by the server.
-- No collection assignment in this feature.
-- Spec: `context/features/item-create-spec.md`.
 
 ## History
 
@@ -56,3 +36,4 @@ In Progress
 - **2026-11-17** — Item Drawer (completed, branch `feature/item-drawer`): Clicking an `ItemCard` on `/dashboard` or `/items/[type]` opens a right-side shadcn `Sheet` with the item's full details (no navigation). `ItemDrawerProvider` (`src/components/items/`) wraps the `(app)` layout content and owns drawer state; `ItemCard` stays a server component and renders a client `ItemDrawerTrigger` (invisible button stretched over the card, `aria-label` "Open <title>"). The card's `ItemSummary` renders the header, description and tags instantly; full detail loads from `GET /api/items/[id]` (`src/app/api/items/[id]/route.ts`: 401 signed out, 404 missing/not owned, `{ success, data, error }`) via `getItemDetail(id)` in `src/lib/db/items.ts` (scoped with `userScope`, so still the demo user's items, consistent with the cards). Content, language, collections and Updated date show skeletons until loaded; reopening aborts the previous request. `ItemDetail` / `ItemDetailJson` types; client helpers `fetchItemDetail`, `parseItemDetail`, `getItemCopyText` in `src/lib/item-detail.ts`; `formatItemLongDate` in `src/lib/items.ts`. Content shows as a read-only monospace block (TEXT), link (URL) or file name (FILE). Action bar: Favorite (yellow when active) and Pin reflect state, Copy writes content/URL/file URL to the clipboard with a toast, Edit and Delete (right-aligned) have no behavior yet. Tests for the helpers and `getItemDetail` (Prisma mocked); 53 tests.
 - **2026-11-17** — Item Drawer Edit Mode (completed, branch `feature/item-drawer-edit`): Edit (pencil, enabled once the full item has loaded) switches the open drawer inline to `ItemEditForm` (`src/components/items/`); Save and Cancel replace the action bar, Cancel discards. Controlled inputs, no form library: Title (required; Save disabled while blank), Description, Tags (comma-separated, `parseTags` in `src/lib/tags.ts` trims, drops empties, dedupes) for all types; Content textarea (snippet, prompt, command, note; plain monospace, keeps whitespace), Language (snippet, command), URL (link), decided by `editableItemFields(typeName)` in `src/lib/constants/item-types.ts`. Type, collections and dates stay read-only (shared `ItemDrawerMeta` / `ItemDrawerSection`). `updateItemSchema` (`src/lib/validations/items.ts`): trimmed non-empty title, blank optionals → null, http(s)-only URL, tags trimmed/non-empty/deduped. Server action `updateItem(itemId, data)` (`src/actions/items.ts`): `auth()`, Zod parse, `{ success, data, error, fieldErrors }` (first message per field, shown under inputs). Query `updateItem` in `src/lib/db/items.ts`: ownership via `userScope` (still the demo user), writes type-specific fields only when the item's type has them, replaces tags (`deleteMany` + `connectOrCreate` on `userId_name` for the owner), returns `ItemDetail`; shared `toItemDetail` mapper. On save the drawer updates from the returned item (summary + detail), toasts, and `router.refresh()` updates the cards; edit mode resets each time an item opens (`openKey`). Added shadcn Textarea. Orphaned tags are not cleaned up. 80 tests.
 - **2026-11-17** — Delete Item (completed, branch `feature/delete-item`): The trash button in the item drawer opens `DeleteItemDialog` (`src/components/items/`, shadcn `AlertDialog`) naming the item and warning it's permanent; Cancel keeps the drawer open, Delete shows "Deleting…" with both buttons disabled. Server action `deleteItem(itemId)` (`src/actions/items.ts`): `auth()`, rejects empty ids, `{ success, data: { id }, error }` with "Item not found." / "Couldn't delete the item. Please try again.". Query `deleteItem(id)` in `src/lib/db/items.ts` uses `deleteMany` with `userScope` + id (ownership in one statement, still the demo user) and returns whether a row was deleted; collection/tag links cascade. On success the dialog and drawer close (`onItemDeleted` from `ItemDrawerProvider`), an "Item deleted" toast shows and `router.refresh()` updates cards, stats and sidebar counts; failures show an error toast. Hard delete, view mode only; orphaned tags and file storage are not cleaned up. 87 tests.
+- **2026-11-17** — Item Create (completed, branch `feature/item-create`): The top bar "New Item" button opens `NewItemDialog` (`src/components/items/`, shadcn `Dialog`, added) with `NewItemForm`, remounted on each open so it starts empty. `ItemTypePicker` is a segmented radio group of `CREATABLE_ITEM_TYPES` (snippet, prompt, command, note, link; `src/lib/constants/item-types.ts`, file/image excluded) with type icons and colors, default snippet. Fields follow `editableItemFields(typeName)`: Title (required), Description, Tags (comma-separated via `parseTags`) for all; Content + Language for snippet/command; Content for prompt/note; URL (required) for link. Create is disabled until the title (and URL for links) is filled. `createItemSchema` (`src/lib/validations/items.ts`) extends the shared field rules (`updateItemSchema`) with `typeName: z.enum(CREATABLE_ITEM_TYPES)` and a link-requires-URL refinement. Server action `createItem(data)` (`src/actions/items.ts`): `auth()`, Zod parse, `{ success, data, error, fieldErrors }`; result/field-error types now generic (`ItemMutationResult<T>`). Query `createItem(data)` in `src/lib/db/items.ts` looks up the demo user and the system type, sets `contentType` from the type, stores only the type's fields, and links tags via the shared `tagLinks` helper (also used by `updateItem`). On success: "Item created" toast, dialog closes, `router.refresh()`; failures keep the dialog open with field errors and an error toast. Shared `ItemFormField` (label + input + error) now used by both create and edit forms. No collection assignment yet. 101 tests.
