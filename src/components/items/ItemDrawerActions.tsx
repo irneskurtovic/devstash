@@ -1,8 +1,9 @@
 "use client";
 
-import { Copy, Pencil, Pin, Star, Trash2 } from "lucide-react";
+import { Copy, Pencil, Pin, Star } from "lucide-react";
 import { toast } from "sonner";
 
+import { DeleteItemDialog } from "@/components/items/DeleteItemDialog";
 import { Button } from "@/components/ui/button";
 import { getItemCopyText } from "@/lib/item-detail";
 import { cn } from "@/lib/utils";
@@ -12,10 +13,11 @@ interface ItemDrawerActionsProps {
   summary: ItemSummary;
   detail: ItemDetail | null;
   onEdit: () => void;
+  onDeleted: () => void;
 }
 
-// Favorite, Pin and Delete only display state for now.
-export function ItemDrawerActions({ summary, detail, onEdit }: ItemDrawerActionsProps) {
+// Favorite and Pin only display state for now.
+export function ItemDrawerActions({ summary, detail, onEdit, onDeleted }: ItemDrawerActionsProps) {
   const copyText = detail ? getItemCopyText(detail) : null;
 
   async function handleCopy() {
@@ -52,9 +54,7 @@ export function ItemDrawerActions({ summary, detail, onEdit }: ItemDrawerActions
           <Pencil />
           Edit
         </Button>
-        <Button variant="ghost" size="icon-sm" aria-label="Delete" className="text-destructive hover:text-destructive">
-          <Trash2 />
-        </Button>
+        <DeleteItemDialog itemId={summary.id} title={summary.title} onDeleted={onDeleted} />
       </div>
     </div>
   );

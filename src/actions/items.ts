@@ -3,7 +3,7 @@
 import { z } from "zod";
 
 import { auth } from "@/auth";
-import { updateItem as updateItemRecord } from "@/lib/db/items";
+import { deleteItem as deleteItemRecord, updateItem as updateItemRecord } from "@/lib/db/items";
 import { updateItemSchema, type UpdateItemInput } from "@/lib/validations/items";
 import type { ItemDetail } from "@/types/item";
 
@@ -46,5 +46,29 @@ export async function updateItem(itemId: string, data: UpdateItemInput): Promise
   } catch (error) {
     console.error("Updating item failed", error);
     return failure("Couldn't save your changes. Please try again.");
+  }
+}
+
+export interface DeleteItemResult {
+  success: boolean;
+  data: { id: string } | null;
+  error: string | null;
+}
+
+export async function deleteItem(itemId: string): Promise<DeleteItemResult> {
+  const session = await auth();
+  if (!session?.user?.id) return { success: false, data: null, error: "You're not signed in." };
+
+  if (typeof itemId !== "string" || itemId.length === 0) {
+    return { success: false, data: null, error: "Item not found." };
+  }
+
+  try {
+    const deleted = await deleteItemRecord(itemId);
+    if (!deleted) return { success: false, data: null, error: "Item not found." };
+    return { success: true, data: { id: itemId }, error: null };
+  } catch (error) {
+    console.error("Deleting item failed", error);
+    return { success: false, data: null, error: "Couldn't delete the item. Please try again." };
   }
 }

@@ -58,6 +58,10 @@ export function ItemDrawerProvider({ children }: { children: React.ReactNode }) 
     setDetail(item);
   }, []);
 
+  const handleItemDeleted = useCallback(() => {
+    handleOpenChange(false);
+  }, [handleOpenChange]);
+
   const value = useMemo(() => ({ openItem }), [openItem]);
 
   return (
@@ -71,6 +75,7 @@ export function ItemDrawerProvider({ children }: { children: React.ReactNode }) 
         detail={detail}
         error={error}
         onItemUpdated={handleItemUpdated}
+        onItemDeleted={handleItemDeleted}
       />
     </ItemDrawerContext.Provider>
   );

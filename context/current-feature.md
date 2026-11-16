@@ -1,12 +1,26 @@
-# Current Feature
+# Current Feature: Delete Item
 
 ## Status
 
-Not Started
+In Progress
 
 ## Goals
 
+- The Delete (trash) button in the item drawer action bar opens a shadcn `AlertDialog` confirmation (already installed, see `DeleteAccountDialog`) showing the item title and that the action can't be undone
+- Cancel closes the dialog and leaves the drawer open; Delete (destructive button) deletes the item
+- The confirm button shows a pending state and is disabled while the request runs (no double submit)
+- Server action `deleteItem(itemId)` in `src/actions/items.ts`: `auth()` check, validates the id, returns `{ success, data, error }` with user-friendly messages ("Item not found.", "Couldn't delete the item. Please try again.")
+- Query `deleteItem(itemId)` in `src/lib/db/items.ts` enforces ownership via `userScope` (same scope as the cards, still the demo user) and returns whether an item was deleted; join rows (`ItemCollection`, `ItemTag`) go via existing cascades
+- On success: close the dialog and the drawer, show a success toast (Sonner, e.g. "Item deleted"), and `router.refresh()` so dashboard cards, stats, sidebar counts and `/items/[type]` update
+- On failure: keep the drawer open and show an error toast
+- Unit tests for the server action (mock `@/auth` and the DB helper) and the DB query (Prisma mocked)
+
 ## Notes
+
+- Delete is a permanent hard delete (no soft delete / undo).
+- Delete is available in view mode only (edit mode replaces the action bar with Save / Cancel).
+- Orphaned tags are not cleaned up (consistent with edit mode).
+- File items: no R2 storage cleanup yet (uploads not implemented).
 
 ## History
 
