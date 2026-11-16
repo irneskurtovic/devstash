@@ -1,26 +1,12 @@
-# Current Feature: Profile Page
+# Current Feature
 
 ## Status
 
-In Progress
+Completed
 
 ## Goals
 
-- `/profile` route, protected (signed-out users redirected to `/sign-in`)
-- User info: email, name, avatar (GitHub image if available, otherwise initials from name/email), account creation date
-- Usage stats: total items, total collections, and per-type breakdown (snippets, prompts, commands, notes, links, files, images)
-- Change password action, shown only for email/password users (not GitHub OAuth-only)
-- Delete account action with a confirmation dialog
-- Follow existing codebase patterns for data fetching and components
-
 ## Notes
-
-- Spec: `context/features/profile-spec.md`
-- Avatar: reuse `UserAvatar` (`src/components/shared/`) and `getInitials` (`src/lib/user.ts`)
-- Sidebar user dropdown already links to `/profile`
-- Change password visibility: user has a `password` set (credentials user)
-- Delete account needs a confirmation dialog to prevent accidental deletion
-- Route must require authentication (add to `src/proxy.ts` matcher)
 
 ## History
 
@@ -43,3 +29,4 @@ In Progress
 - **2026-11-16** — Email Verification on Register (completed, branch `feature/email-verification`): Credentials registration sends a verification link via Resend (`resend`; `src/lib/email.ts`, env `RESEND_API_KEY`, optional `EMAIL_FROM` and `APP_URL` — links use `APP_URL`, never the request host). `src/lib/verification.ts` stores a SHA-256 hash of a random token in `VerificationToken` (24h expiry, one active token per email, single use); `GET /api/auth/verify-email` consumes it, sets `User.emailVerified` and redirects to `/sign-in` or `/verify-email` (invalid/expired state with resend form). Register shows a "Check your email" card (`CheckEmailCard`) instead of redirecting; the account is kept if sending fails. Credentials `authorize` throws `EmailNotVerifiedError` (`src/lib/auth-errors.ts`) after a correct password for unverified users, and the sign-in form offers to resend. `resendVerificationEmail` server action never reveals whether an email exists and has a 60s cooldown. GitHub OAuth unaffected; no migration. Added `scripts/delete-users.ts` (dry run by default, `--confirm` deletes all users except the demo user).
 - **2026-11-16** — Email Verification Toggle (completed, branch `feature/email-verification-toggle`): env `EMAIL_VERIFICATION_ENABLED` (exported from `src/lib/verification.ts`, read once at server start) turns email verification off only when exactly `"false"`; unset means on, so production stays protected. Needed because Resend has no verified domain yet (its test sender only delivers to the account owner); local `.env` sets it to `false`. When off: `POST /api/auth/register` sends no email and returns `verificationRequired: false`, so `RegisterForm` redirects to `/sign-in?registered=1` ("Account created" message restored in `SignInForm`); `authorize` skips the `emailVerified` check; `resendVerificationEmail` is a no-op; `RESEND_API_KEY` is not needed. Users registered while off keep `emailVerified = null` and will be asked to verify if it is turned back on.
 - **2026-11-16** — Forgot Password (completed, branch `feature/forgot-password`): "Forgot password?" link on `/sign-in` → `/forgot-password` (email form, identical "If an account exists…" message for every email; only credentials users get a link; 60s cooldown) → emailed `/reset-password?token=…` link built from `APP_URL`. Tokens reuse `VerificationToken` with identifier `password-reset:<email>`: SHA-256 hash stored, 1h expiry, single use, new request replaces the old one; reset and verification tokens are rejected by each other's flows. `src/lib/password-reset.ts` (`requestPasswordReset`, `getResetTokenStatus`, `resetPassword`), server actions `requestPasswordResetEmail` / `resetPasswordWithToken` in `src/actions/auth.ts`, `forgotPasswordSchema` / `resetPasswordSchema` (8–72 chars, must match). Reset page checks the token server-side before showing the form (`ResetLinkError` for invalid/expired); success hashes with bcryptjs (12 rounds), consumes the token in a transaction, marks an unverified email verified, and redirects to `/sign-in?reset=1`. Send failures are logged, not shown (no account enumeration); in development the reset link is logged to the server console. Shared `generateToken` / `hashToken` in `src/lib/tokens.ts`; `src/lib/email.ts` now builds both emails from one `sendActionEmail` template. Existing JWT sessions are not revoked on reset. No migration.
+- **2026-11-16** — Profile Page (completed, branch `feature/profile-page`): `/profile` page protected by the proxy (matcher now `/dashboard/:path*` and `/profile/:path*`). The sidebar layout moved into an `(app)` route group (`src/app/(app)/layout.tsx`) shared by `/dashboard` and `/profile`; URLs unchanged. Data is scoped to the signed-in user's `session.user.id` (dashboard and sidebar still use the demo user): `getProfileUser` / `getProfileStats` in `src/lib/db/profile.ts` return name, email, image, `createdAt`, `hasPassword`, item and collection totals, and counts for all 7 system types in canonical order; types in `src/types/profile.ts`. `ProfileInfo` (reuses `UserAvatar`, `formatJoinedDate` in `src/lib/user.ts`) and `ProfileStatsSection` in `src/components/profile/`. Change password (credentials users only): `ChangePasswordForm` opens from a button, client + server validation with `changePasswordSchema` (current password required, new 8–72 chars, must match, must differ), `changePasswordAction` in `src/actions/profile.ts` → `changePassword` in `src/lib/account.ts` (bcrypt check, hash with 12 rounds, clears pending password-reset tokens in the same transaction). Delete account: `DeleteAccountDialog` (shadcn AlertDialog, added) → `deleteAccountAction` → `deleteAccount` deletes the email-keyed verification/reset tokens and the user (relations cascade), then signs out to `/sign-in?deleted=1` ("Your account has been deleted."). `StatCard` is exported and takes a rendered `icon: ReactNode`; a Lucide component prop caused "Functions cannot be passed to Client Components" in dev after the route move. No migration.
