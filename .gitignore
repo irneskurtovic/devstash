@@ -46,3 +46,4 @@ next-env.d.ts
 # local tooling output
 /.playwright-mcp/
 /docs/audit-results/
+/.mcp.json
