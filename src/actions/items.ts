@@ -3,29 +3,62 @@
 import { z } from "zod";
 
 import { auth } from "@/auth";
-import { deleteItem as deleteItemRecord, updateItem as updateItemRecord } from "@/lib/db/items";
-import { updateItemSchema, type UpdateItemInput } from "@/lib/validations/items";
+import {
+  createItem as createItemRecord,
+  deleteItem as deleteItemRecord,
+  updateItem as updateItemRecord,
+} from "@/lib/db/items";
+import {
+  createItemSchema,
+  updateItemSchema,
+  type CreateItemInput,
+  type UpdateItemInput,
+} from "@/lib/validations/items";
 import type { ItemDetail } from "@/types/item";
 
-export type UpdateItemFieldErrors = Partial<Record<keyof UpdateItemInput, string>>;
+type FieldErrors<T> = Partial<Record<keyof T, string>>;
 
-export interface UpdateItemResult {
+export type UpdateItemFieldErrors = FieldErrors<UpdateItemInput>;
+export type CreateItemFieldErrors = FieldErrors<CreateItemInput>;
+
+export interface ItemMutationResult<T> {
   success: boolean;
   data: ItemDetail | null;
   error: string | null;
-  fieldErrors?: UpdateItemFieldErrors;
+  fieldErrors?: FieldErrors<T>;
 }
 
-function failure(error: string, fieldErrors?: UpdateItemFieldErrors): UpdateItemResult {
+export type UpdateItemResult = ItemMutationResult<UpdateItemInput>;
+export type CreateItemResult = ItemMutationResult<CreateItemInput>;
+
+function failure<T>(error: string, fieldErrors?: FieldErrors<T>): ItemMutationResult<T> {
   return { success: false, data: null, error, fieldErrors };
 }
 
 // First message per field, e.g. { title: "Title is required" }.
-function firstFieldErrors(error: z.ZodError<UpdateItemInput>): UpdateItemFieldErrors {
+function firstFieldErrors<T>(error: z.ZodError<T>): FieldErrors<T> {
   const { fieldErrors } = z.flattenError(error);
   return Object.fromEntries(
     Object.entries(fieldErrors).map(([field, messages]) => [field, (messages as string[] | undefined)?.[0]]),
-  ) as UpdateItemFieldErrors;
+  ) as FieldErrors<T>;
+}
+
+export async function createItem(data: CreateItemInput): Promise<CreateItemResult> {
+  const session = await auth();
+  if (!session?.user?.id) return failure("You're not signed in.");
+
+  const parsed = createItemSchema.safeParse(data);
+  if (!parsed.success) {
+    return failure(parsed.error.issues[0]?.message ?? "Invalid input", firstFieldErrors(parsed.error));
+  }
+
+  try {
+    const item = await createItemRecord(parsed.data);
+    return { success: true, data: item, error: null };
+  } catch (error) {
+    console.error("Creating item failed", error);
+    return failure("Couldn't create the item. Please try again.");
+  }
 }
 
 export async function updateItem(itemId: string, data: UpdateItemInput): Promise<UpdateItemResult> {

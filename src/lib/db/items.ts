@@ -3,9 +3,9 @@ import "server-only";
 import type { Prisma } from "@/generated/prisma/client";
 import { SYSTEM_ITEM_TYPES, editableItemFields, itemTypeSlug } from "@/lib/constants/item-types";
 import { prisma } from "@/lib/prisma";
-import { userScope } from "@/lib/db/current-user";
+import { DEMO_USER_EMAIL, userScope } from "@/lib/db/current-user";
 import { itemTypeSelect } from "@/lib/db/item-types";
-import type { UpdateItemData } from "@/lib/validations/items";
+import type { CreateItemData, UpdateItemData } from "@/lib/validations/items";
 import type { ItemDetail, ItemStats, ItemSummary, SidebarItemType } from "@/types/item";
 
 const itemSummarySelect = {
@@ -97,6 +97,46 @@ export async function getItemDetail(id: string): Promise<ItemDetail | null> {
   return item ? toItemDetail(item) : null;
 }
 
+// Tag links for an item owned by userId: existing tags are reused, missing ones created.
+function tagLinks(userId: string, names: string[]) {
+  return names.map((name) => ({
+    tag: {
+      connectOrCreate: {
+        where: { userId_name: { userId, name } },
+        create: { name, user: { connect: { id: userId } } },
+      },
+    },
+  }));
+}
+
+// Creates an item of a system type for the current user. Only the type's own fields are stored.
+export async function createItem(data: CreateItemData): Promise<ItemDetail> {
+  const [user, itemType] = await Promise.all([
+    prisma.user.findUniqueOrThrow({ where: { email: DEMO_USER_EMAIL }, select: { id: true } }),
+    prisma.itemType.findFirstOrThrow({
+      where: { name: data.typeName, isSystem: true },
+      select: { id: true, contentType: true },
+    }),
+  ]);
+  const fields = editableItemFields(data.typeName);
+
+  const item = await prisma.item.create({
+    data: {
+      title: data.title,
+      description: data.description,
+      contentType: itemType.contentType,
+      content: fields.content ? data.content : null,
+      language: fields.language ? data.language : null,
+      url: fields.url ? data.url : null,
+      user: { connect: { id: user.id } },
+      itemType: { connect: { id: itemType.id } },
+      tags: { create: tagLinks(user.id, data.tags) },
+    },
+    select: itemDetailSelect,
+  });
+  return toItemDetail(item);
+}
+
 // Updates one of the user's items and replaces its tags; null if missing or not owned.
 // Type-specific fields are only written when the item's type has them.
 export async function updateItem(id: string, data: UpdateItemData): Promise<ItemDetail | null> {
@@ -117,17 +157,7 @@ export async function updateItem(id: string, data: UpdateItemData): Promise<Item
       ...(fields.content && { content: data.content }),
       ...(fields.language && { language: data.language }),
       ...(fields.url && { url: data.url }),
-      tags: {
-        deleteMany: {},
-        create: data.tags.map((name) => ({
-          tag: {
-            connectOrCreate: {
-              where: { userId_name: { userId, name } },
-              create: { name, user: { connect: { id: userId } } },
-            },
-          },
-        })),
-      },
+      tags: { deleteMany: {}, create: tagLinks(userId, data.tags) },
     },
     select: itemDetailSelect,
   });

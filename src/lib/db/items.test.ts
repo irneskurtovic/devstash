@@ -3,10 +3,19 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const findFirst = vi.fn();
 const update = vi.fn();
 const deleteMany = vi.fn();
-vi.mock("@/lib/prisma", () => ({ prisma: { item: { findFirst, update, deleteMany } } }));
+const create = vi.fn();
+const findUniqueOrThrow = vi.fn();
+const findFirstOrThrow = vi.fn();
+vi.mock("@/lib/prisma", () => ({
+  prisma: {
+    item: { findFirst, update, deleteMany, create },
+    user: { findUniqueOrThrow },
+    itemType: { findFirstOrThrow },
+  },
+}));
 
-const { deleteItem, getItemDetail, updateItem } = await import("@/lib/db/items");
-const { userScope } = await import("@/lib/db/current-user");
+const { createItem, deleteItem, getItemDetail, updateItem } = await import("@/lib/db/items");
+const { DEMO_USER_EMAIL, userScope } = await import("@/lib/db/current-user");
 
 const createdAt = new Date("2026-01-15T10:00:00.000Z");
 const updatedAt = new Date("2026-02-01T12:30:00.000Z");
@@ -35,6 +44,9 @@ beforeEach(() => {
   findFirst.mockReset();
   update.mockReset();
   deleteMany.mockReset();
+  create.mockReset();
+  findUniqueOrThrow.mockReset();
+  findFirstOrThrow.mockReset();
 });
 
 describe("getItemDetail", () => {
@@ -154,5 +166,70 @@ describe("deleteItem", () => {
   it("returns false when the item is missing or not owned", async () => {
     deleteMany.mockResolvedValue({ count: 0 });
     await expect(deleteItem("other_users_item")).resolves.toBe(false);
+  });
+});
+
+describe("createItem", () => {
+  const data = {
+    typeName: "snippet" as const,
+    title: "useAuth hook",
+    description: null,
+    content: "export function useAuth() {}",
+    language: "typescript",
+    url: "https://example.com",
+    tags: ["auth", "react"],
+  };
+
+  function setup(contentType = "TEXT") {
+    findUniqueOrThrow.mockResolvedValue({ id: "user_1" });
+    findFirstOrThrow.mockResolvedValue({ id: "system_snippet", contentType });
+    create.mockResolvedValue(row);
+  }
+
+  it("creates the item for the current user with the system type's content type", async () => {
+    setup();
+    const item = await createItem(data);
+    expect(findUniqueOrThrow).toHaveBeenCalledWith(expect.objectContaining({ where: { email: DEMO_USER_EMAIL } }));
+    expect(findFirstOrThrow).toHaveBeenCalledWith(expect.objectContaining({ where: { name: "snippet", isSystem: true } }));
+    const written = create.mock.calls[0][0].data;
+    expect(written).toMatchObject({
+      title: "useAuth hook",
+      contentType: "TEXT",
+      user: { connect: { id: "user_1" } },
+      itemType: { connect: { id: "system_snippet" } },
+    });
+    expect(item.id).toBe("item_1");
+    expect(item.tags).toEqual(["auth", "react"]);
+  });
+
+  it("connects or creates tags for the owner", async () => {
+    setup();
+    await createItem(data);
+    expect(create.mock.calls[0][0].data.tags.create).toEqual(
+      ["auth", "react"].map((name) => ({
+        tag: {
+          connectOrCreate: {
+            where: { userId_name: { userId: "user_1", name } },
+            create: { name, user: { connect: { id: "user_1" } } },
+          },
+        },
+      })),
+    );
+  });
+
+  it("stores only the fields the type has", async () => {
+    setup();
+    await createItem(data);
+    expect(create.mock.calls[0][0].data).toMatchObject({ content: data.content, language: "typescript", url: null });
+
+    create.mockClear();
+    setup("URL");
+    await createItem({ ...data, typeName: "link" });
+    expect(create.mock.calls[0][0].data).toMatchObject({
+      contentType: "URL",
+      content: null,
+      language: null,
+      url: "https://example.com",
+    });
   });
 });

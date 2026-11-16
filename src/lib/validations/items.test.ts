@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { updateItemSchema } from "./items";
+import { createItemSchema, updateItemSchema } from "./items";
 
 const valid = { title: "useAuth hook", tags: ["react"] };
 
@@ -56,5 +56,43 @@ describe("updateItemSchema", () => {
 
   it("accepts an empty tag list", () => {
     expect(updateItemSchema.parse({ ...valid, tags: [] }).tags).toEqual([]);
+  });
+});
+
+describe("createItemSchema", () => {
+  const base = { typeName: "snippet", title: "useAuth hook", tags: [] };
+
+  it("accepts the creatable types", () => {
+    for (const typeName of ["snippet", "prompt", "command", "note"]) {
+      expect(createItemSchema.safeParse({ ...base, typeName }).success).toBe(true);
+    }
+    expect(createItemSchema.safeParse({ ...base, typeName: "link", url: "https://example.com" }).success).toBe(true);
+  });
+
+  it("rejects file, image and unknown types", () => {
+    for (const typeName of ["file", "image", "widget"]) {
+      const result = createItemSchema.safeParse({ ...base, typeName });
+      expect(result.success).toBe(false);
+      expect(result.error?.issues[0]?.path).toEqual(["typeName"]);
+    }
+  });
+
+  it("requires a URL for links", () => {
+    for (const url of [undefined, "", "   "]) {
+      const result = createItemSchema.safeParse({ ...base, typeName: "link", url });
+      expect(result.success).toBe(false);
+      expect(result.error?.issues).toEqual([expect.objectContaining({ path: ["url"], message: "URL is required" })]);
+    }
+  });
+
+  it("does not require a URL for other types", () => {
+    expect(createItemSchema.parse(base).url).toBeNull();
+  });
+
+  it("applies the shared field rules", () => {
+    const result = createItemSchema.safeParse({ ...base, title: " ", typeName: "link", url: "ftp://x" });
+    expect(result.success).toBe(false);
+    const paths = result.error?.issues.map((issue) => issue.path[0]);
+    expect(paths).toEqual(expect.arrayContaining(["title", "url"]));
   });
 });

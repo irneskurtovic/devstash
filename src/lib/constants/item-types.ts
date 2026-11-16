@@ -45,3 +45,8 @@ export function editableItemFields(typeName: string): EditableItemFields {
     url: URL_TYPES.has(typeName),
   };
 }
+
+// Types users can create from the New Item dialog (file and image need uploads, not built yet).
+export const CREATABLE_ITEM_TYPES = ["snippet", "prompt", "command", "note", "link"] as const;
+
+export type CreatableItemType = (typeof CREATABLE_ITEM_TYPES)[number];

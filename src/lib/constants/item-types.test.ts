@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 
-import { editableItemFields, itemTypeLabel, itemTypeSlug, SYSTEM_ITEM_TYPES, systemItemTypeBySlug } from "./item-types";
+import {
+  CREATABLE_ITEM_TYPES,
+  editableItemFields,
+  itemTypeLabel,
+  itemTypeSlug,
+  SYSTEM_ITEM_TYPES,
+  systemItemTypeBySlug,
+} from "./item-types";
 
 describe("item type helpers", () => {
   it("builds plural slugs and labels", () => {
@@ -40,5 +47,12 @@ describe("editableItemFields", () => {
     expect(editableItemFields("file")).toEqual(none);
     expect(editableItemFields("image")).toEqual(none);
     expect(editableItemFields("video")).toEqual(none);
+  });
+});
+
+describe("CREATABLE_ITEM_TYPES", () => {
+  it("is exactly the free system types, in canonical order", () => {
+    const freeTypes = SYSTEM_ITEM_TYPES.filter((type) => !type.proOnly).map((type) => type.name);
+    expect([...CREATABLE_ITEM_TYPES]).toEqual(freeTypes);
   });
 });
