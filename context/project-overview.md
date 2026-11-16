@@ -534,14 +534,21 @@ sequenceDiagram
 | Route                      | Description                                      |
 | -------------------------- | ------------------------------------------------ |
 | `/`                        | Marketing / landing page                         |
-| `/sign-in`, `/sign-up`     | Authentication                                   |
+| `/sign-in`, `/register`    | Authentication                                   |
+| `/verify-email`            | Invalid/expired verification link + resend       |
+| `/forgot-password`         | Request a password reset link                    |
+| `/reset-password?token=`   | Set a new password from an emailed link          |
+| `/profile`                 | Account info, usage stats, change password, delete account |
 | `/dashboard`               | Collections grid + recent / pinned items         |
 | `/items/[type]`            | All items of a type (e.g. `/items/snippets`)     |
 | `/collections`             | All collections                                  |
 | `/collections/[id]`        | Single collection with its items                 |
 | `/favorites`               | Favorite items & collections                     |
 | `/search?q=`               | Search results                                   |
-| `/settings`                | Profile, theme, export, billing                  |
+| `/settings`                | Theme, export, billing                           |
+| `/api/auth/[...nextauth]`  | Auth.js handlers                                 |
+| `/api/auth/register`       | Email/password registration                      |
+| `/api/auth/verify-email`   | Consume an email verification link               |
 | `/api/upload`              | Presigned R2 upload URLs                         |
 | `/api/ai/*`                | AI endpoints (tags, summary, explain, optimize)  |
 | `/api/webhooks/stripe`     | Stripe webhook handler                           |
