@@ -7,6 +7,7 @@ import { FormAlert } from "@/components/auth/FormAlert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { useRateLimitToast } from "@/hooks/use-rate-limit-toast";
 
 interface ResendVerificationFormProps {
   // When set, the email is fixed and only the button is shown.
@@ -18,13 +19,14 @@ const INITIAL_STATE: ResendVerificationState = { success: false, data: null, err
 export function ResendVerificationForm({ email }: ResendVerificationFormProps) {
   const [state, formAction, pending] = useActionState(resendVerificationEmail, INITIAL_STATE);
   const id = useId();
+  useRateLimitToast(state);
 
   return (
     <form action={formAction} noValidate className="space-y-3">
       {state.success && (
         <FormAlert variant="success" message="If this account still needs verifying, a new link is on its way." />
       )}
-      <FormAlert message={state.error} />
+      <FormAlert message={state.rateLimited ? null : state.error} />
       {email ? (
         <input type="hidden" name="email" value={email} />
       ) : (

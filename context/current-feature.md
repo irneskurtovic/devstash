@@ -1,12 +1,34 @@
-# Current Feature
+# Current Feature: Rate Limiting for Auth
 
 ## Status
 
-Completed
+In Progress
 
 ## Goals
 
+- Reusable `src/lib/rate-limit.ts` using Upstash Redis (`@upstash/redis` + `@upstash/ratelimit`), sliding window algorithm, returning `{ success, remaining, reset }`
+- Client IP taken from `x-forwarded-for` (first entry), falling back to other request info; IP combined with the lowercased email where the spec says so
+- Limits enforced:
+  - Credentials sign-in: 5 attempts / 15 min, keyed by IP + email
+  - Register: 3 attempts / 1 hour, keyed by IP
+  - Forgot password: 3 attempts / 1 hour, keyed by IP
+  - Reset password: 5 attempts / 15 min, keyed by IP
+  - Resend verification: 3 attempts / 15 min, keyed by IP + email
+- API routes return 429 with `{ error: "Too many attempts. Please try again in X minutes." }` and a `Retry-After` header
+- Server actions return the same message in their `{ success, data, error }` state
+- Frontend shows the rate-limit error as a toast notification
+- Fails open (request allowed, error logged) when Upstash is unavailable or not configured
+- `npm run build` passes
+
 ## Notes
+
+- Spec: `context/features/rate-limiting-spec.md`
+- Env: `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` (neither is set up yet)
+- The spec lists API paths, but only `/api/auth/register` is an API route here. Sign-in (`signInWithCredentials`), forgot password (`requestPasswordResetEmail`), reset password (`resetPasswordWithToken`) and resend verification (`resendVerificationEmail`) are server actions in `src/actions/auth.ts`. Limit those inside the actions, reading the IP with `headers()` from `next/headers`.
+- Login: limiting inside `signInWithCredentials` before calling `signIn("credentials")` avoids a custom NextAuth handler. Calls straight to `/api/auth/callback/credentials` would skip the action, so also check in the Credentials `authorize` in `src/auth.ts` (or make sure only one of the two counts each attempt).
+- Forgot password and resend verification already have a 60s per-email cooldown. Keep it, and don't let the rate-limit message reveal whether an account exists.
+- Sonner (toast) isn't installed yet; add it with shadcn and mount `<Toaster />` in the root layout.
+- Later: rate limiting middleware for a cleaner setup.
 
 ## History
 

@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { useRateLimitToast } from "@/hooks/use-rate-limit-toast";
 import { resetPasswordSchema } from "@/lib/validations/auth";
 
 type Field = "password" | "confirmPassword";
@@ -30,6 +31,7 @@ export function ResetPasswordForm({ token }: ResetPasswordFormProps) {
   const [state, formAction, pending] = useActionState(resetPasswordWithToken, INITIAL_STATE);
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const id = useId();
+  useRateLimitToast(state);
 
   // Client-side check before the server action runs; the action validates again.
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -66,7 +68,7 @@ export function ResetPasswordForm({ token }: ResetPasswordFormProps) {
         <CardDescription>Choose a new password for your DevStash account.</CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
-        <FormAlert message={state.error} />
+        <FormAlert message={state.rateLimited ? null : state.error} />
         <form action={formAction} onSubmit={handleSubmit} noValidate className="space-y-4">
           <input type="hidden" name="token" value={token} />
           {FIELDS.map(({ name, label }) => (

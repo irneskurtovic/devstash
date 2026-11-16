@@ -14,6 +14,7 @@ import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle }
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
+import { useRateLimitToast } from "@/hooks/use-rate-limit-toast";
 import { signInSchema } from "@/lib/validations/auth";
 
 type FieldErrors = Partial<Record<"email" | "password", string>>;
@@ -48,6 +49,7 @@ export function SignInForm() {
   const [state, formAction, pending] = useActionState(signInWithCredentials, INITIAL_STATE);
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const id = useId();
+  useRateLimitToast(state);
 
   // Client-side check before the server action runs; the action validates again.
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -71,7 +73,7 @@ export function SignInForm() {
     setFieldErrors(errors);
   }
 
-  const formError = state.error ?? authErrorMessage(searchParams.get("error"));
+  const formError = (state.rateLimited ? null : state.error) ?? authErrorMessage(searchParams.get("error"));
 
   return (
     <Card>

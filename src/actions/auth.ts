@@ -1,13 +1,22 @@
 "use server";
 
 import { AuthError, CredentialsSignin } from "next-auth";
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 
 import { signIn, signOut } from "@/auth";
-import { EMAIL_NOT_VERIFIED } from "@/lib/auth-errors";
+import { EMAIL_NOT_VERIFIED, RATE_LIMITED } from "@/lib/auth-errors";
 import { safeCallbackUrl } from "@/lib/auth-redirect";
 import { requestPasswordReset, resetPassword, type ResetPasswordResult } from "@/lib/password-reset";
 import { prisma } from "@/lib/prisma";
+import {
+  getClientIp,
+  peekRateLimit,
+  rateLimit,
+  rateLimitKey,
+  rateLimitMessage,
+  type RateLimitName,
+} from "@/lib/rate-limit";
 import {
   forgotPasswordSchema,
   resendVerificationSchema,
@@ -18,26 +27,41 @@ import { EMAIL_VERIFICATION_ENABLED, sendVerification, sentRecently } from "@/li
 
 export interface SignInState {
   success: boolean;
+  // Set when the error is a rate limit; the form shows it as a toast.
+  rateLimited?: boolean;
   data: { email: string; unverified?: boolean } | null;
   error: string | null;
 }
 
 export interface ResendVerificationState {
   success: boolean;
+  // Set when the error is a rate limit; the form shows it as a toast.
+  rateLimited?: boolean;
   data: { email: string } | null;
   error: string | null;
 }
 
 export interface ForgotPasswordState {
   success: boolean;
+  // Set when the error is a rate limit; the form shows it as a toast.
+  rateLimited?: boolean;
   data: { email: string } | null;
   error: string | null;
 }
 
 export interface ResetPasswordState {
   success: boolean;
+  // Set when the error is a rate limit; the form shows it as a toast.
+  rateLimited?: boolean;
   data: { tokenStatus: Exclude<ResetPasswordResult, "reset"> } | null;
   error: string | null;
+}
+
+/** Counts one attempt; returns the user-facing message when the limit is exceeded. */
+async function checkRateLimit(name: RateLimitName, email?: string): Promise<string | null> {
+  const key = rateLimitKey(getClientIp(await headers()), email);
+  const { success, reset } = await rateLimit(name, key);
+  return success ? null : rateLimitMessage(reset);
 }
 
 export async function signInWithCredentials(
@@ -58,6 +82,11 @@ export async function signInWithCredentials(
       redirectTo: safeCallbackUrl(formData.get("callbackUrl")),
     });
   } catch (error) {
+    if (error instanceof CredentialsSignin && error.code === RATE_LIMITED) {
+      // The limit is enforced in `authorize`; read the reset time without counting another attempt.
+      const { reset } = await peekRateLimit("login", rateLimitKey(getClientIp(await headers()), email));
+      return { success: false, rateLimited: true, data: { email }, error: rateLimitMessage(reset) };
+    }
     if (error instanceof CredentialsSignin && error.code === EMAIL_NOT_VERIFIED) {
       return {
         success: false,
@@ -94,6 +123,9 @@ export async function resendVerificationEmail(
     return { success: true, data: { email: parsed.data.email }, error: null };
   }
 
+  const limited = await checkRateLimit("resendVerification", parsed.data.email);
+  if (limited) return { success: false, rateLimited: true, data: { email }, error: limited };
+
   try {
     const user = await prisma.user.findUnique({
       where: { email: parsed.data.email },
@@ -123,6 +155,9 @@ export async function requestPasswordResetEmail(
     return { success: false, data: { email }, error: parsed.error.issues[0]?.message ?? "Invalid input" };
   }
 
+  const limited = await checkRateLimit("forgotPassword");
+  if (limited) return { success: false, rateLimited: true, data: { email }, error: limited };
+
   try {
     await requestPasswordReset(parsed.data.email);
   } catch (error) {
@@ -145,6 +180,9 @@ export async function resetPasswordWithToken(
   if (!parsed.success) {
     return { success: false, data: null, error: parsed.error.issues[0]?.message ?? "Invalid input" };
   }
+
+  const limited = await checkRateLimit("resetPassword");
+  if (limited) return { success: false, rateLimited: true, data: null, error: limited };
 
   let result: ResetPasswordResult;
   try {
