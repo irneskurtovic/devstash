@@ -1,12 +1,28 @@
-# Current Feature
+# Current Feature: Auth Phase 2 — Email/Password Credentials
 
 ## Status
 
-Completed
+In Progress
 
 ## Goals
 
+- Credentials (email/password) provider added alongside GitHub OAuth
+- `User.password` field present (add via migration only if missing — already in schema)
+- `src/auth.config.ts` has a Credentials provider placeholder (`authorize: () => null`) for edge compatibility
+- `src/auth.ts` overrides Credentials with real validation: look up user by email, compare with `bcryptjs`
+- `POST /api/auth/register` accepts `name`, `email`, `password`, `confirmPassword`; validates passwords match, rejects existing users, hashes with `bcryptjs`, creates the user, returns success/error JSON
+- Sign in with email/password at `/api/auth/signin` redirects to `/dashboard`
+- GitHub OAuth still works
+
 ## Notes
+
+- Split pattern: placeholder provider in `auth.config.ts` (no Prisma/bcrypt on the edge), real `authorize` in `auth.ts`
+- JWT session strategy is already set (required by Credentials)
+- Validate request input with Zod (coding standards); return `{ success, data, error }`-style responses
+- Test registration via curl:
+  `curl -X POST http://localhost:3000/api/auth/register -H "Content-Type: application/json" -d '{"name":"Test","email":"test@test.com","password":"password123","confirmPassword":"password123"}'`
+- Reference: https://authjs.dev/getting-started/authentication/credentials
+- Spec: `context/features/auth-phase-2-spec.md`
 
 ## History
 
