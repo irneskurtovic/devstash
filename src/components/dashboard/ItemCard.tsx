@@ -1,5 +1,6 @@
 import { Pin, Star } from "lucide-react";
 
+import { ItemDrawerTrigger } from "@/components/items/ItemDrawerTrigger";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { formatItemDate } from "@/lib/items";
@@ -16,7 +17,8 @@ export function ItemCard({ item }: ItemCardProps) {
   const { icon: Icon, textClass, borderClass, bgClass } = getItemTypeStyle(type.icon);
 
   return (
-    <Card className={cn("border-l-3 transition-colors hover:bg-muted/50", borderClass)}>
+    <Card className={cn("relative border-l-3 transition-colors hover:bg-muted/50", borderClass)}>
+      <ItemDrawerTrigger item={item} />
       <CardContent className="flex gap-4">
         <div className={cn("flex size-10 shrink-0 items-center justify-center rounded-lg", bgClass)}>
           <Icon className={cn("size-5", textClass)} aria-label={type.name} />

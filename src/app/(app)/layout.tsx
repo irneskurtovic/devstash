@@ -1,6 +1,7 @@
 import { AppSidebar } from "@/components/dashboard/AppSidebar";
 import { SidebarCollectionsSection, SidebarTypesSection } from "@/components/dashboard/SidebarSections";
 import { SidebarUserSection } from "@/components/dashboard/SidebarUserSection";
+import { ItemDrawerProvider } from "@/components/items/ItemDrawerProvider";
 import { TopBar } from "@/components/dashboard/TopBar";
 import { SidebarInset, SidebarProvider, SidebarSeparator } from "@/components/ui/sidebar";
 
@@ -16,7 +17,9 @@ export default function AppLayout({
       </AppSidebar>
       <SidebarInset className="min-h-0 min-w-0">
         <TopBar />
-        <div className="flex-1 overflow-y-auto p-6">{children}</div>
+        <div className="flex-1 overflow-y-auto p-6">
+          <ItemDrawerProvider>{children}</ItemDrawerProvider>
+        </div>
       </SidebarInset>
     </SidebarProvider>
   );
