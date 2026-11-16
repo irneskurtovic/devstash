@@ -1,12 +1,27 @@
-# Current Feature
+# Current Feature: Email Verification on Register
 
 ## Status
 
-Completed
+In Progress
 
 ## Goals
 
+- After registering with email/password, the user receives a verification email (sent via Resend) with a link to verify their address
+- Clicking the link verifies the account (sets `User.emailVerified`) and lands the user on `/sign-in` with a success message
+- Credentials sign-in is blocked for unverified users, with a clear message and an option to resend the verification email
+- Verification tokens are single-use, expire (e.g. 24 hours), and are stored in the existing `VerificationToken` table
+- Invalid, expired or already-used links show a friendly error with a way to request a new email
+- After registering, the user sees a "Check your email" message instead of being sent straight to sign-in
+- `npm run build` passes
+
 ## Notes
+
+- Email provider: Resend (`resend` package). Env: `RESEND_API_KEY` (required), `EMAIL_FROM` (optional, defaults to `DevStash <onboarding@resend.dev>`, which only delivers to the Resend account owner until a domain is verified), `APP_URL` (optional, base URL for email links, defaults to `http://localhost:3000`; must be set in production).
+- No migration should be needed: `VerificationToken` (`identifier`, `token` unique, `expires`) and `User.emailVerified` already exist. Store a hash of the token rather than the raw value.
+- Registration flow lives in `src/app/api/auth/register/route.ts` (creates the user); sign-in checks live in the Credentials `authorize` in `src/auth.ts`. Use an absolute app URL for the link (e.g. `AUTH_URL` / `NEXT_PUBLIC_APP_URL`).
+- GitHub OAuth users are unaffected (no email verification needed). The seeded demo user already has `emailVerified` set.
+- Don't reveal whether an email exists when resending verification emails.
+- Follow existing patterns: Zod validation, `{ success, data, error }` responses, server actions in `src/actions/auth.ts`.
 
 ## History
 

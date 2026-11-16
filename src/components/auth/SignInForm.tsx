@@ -8,6 +8,7 @@ import { signInWithCredentials, type SignInState } from "@/actions/auth";
 import { FieldError } from "@/components/auth/FieldError";
 import { FormAlert } from "@/components/auth/FormAlert";
 import { GitHubSignInButton } from "@/components/auth/GitHubSignInButton";
+import { ResendVerificationForm } from "@/components/auth/ResendVerificationForm";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -34,7 +35,7 @@ function authErrorMessage(code: string | null): string | null {
 export function SignInForm() {
   const searchParams = useSearchParams();
   const callbackUrl = searchParams.get("callbackUrl") ?? "/dashboard";
-  const registered = searchParams.has("registered");
+  const verified = searchParams.has("verified");
 
   const [state, formAction, pending] = useActionState(signInWithCredentials, INITIAL_STATE);
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
@@ -71,10 +72,11 @@ export function SignInForm() {
         <CardDescription>Welcome back to DevStash.</CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
-        {registered && !formError && (
-          <FormAlert variant="success" message="Account created. You can sign in now." />
+        {verified && !formError && (
+          <FormAlert variant="success" message="Email verified. You can sign in now." />
         )}
         <FormAlert message={formError} />
+        {state.data?.unverified && <ResendVerificationForm email={state.data.email} />}
 
         <form action={formAction} onSubmit={handleSubmit} noValidate className="space-y-4">
           <input type="hidden" name="callbackUrl" value={callbackUrl} />
