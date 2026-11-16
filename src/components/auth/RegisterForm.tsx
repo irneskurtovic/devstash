@@ -2,6 +2,7 @@
 
 import { useId, useState, type ChangeEvent, type FormEvent } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { CheckEmailCard } from "@/components/auth/CheckEmailCard";
 import { FieldError } from "@/components/auth/FieldError";
 import { FormAlert } from "@/components/auth/FormAlert";
@@ -16,7 +17,7 @@ type FieldErrors = Partial<Record<Field, string>>;
 
 interface RegisterResponse {
   success: boolean;
-  data: { email: string; verificationEmailSent: boolean } | null;
+  data: { email: string; verificationRequired: boolean; verificationEmailSent: boolean } | null;
   error: string | null;
 }
 
@@ -36,6 +37,7 @@ export function RegisterForm() {
   const [pending, setPending] = useState(false);
   const [registered, setRegistered] = useState<{ email: string; emailSent: boolean } | null>(null);
   const id = useId();
+  const router = useRouter();
 
   function handleChange(event: ChangeEvent<HTMLInputElement>) {
     const { name, value } = event.target;
@@ -69,6 +71,10 @@ export function RegisterForm() {
       if (!response.ok || !body.success || !body.data) {
         setFormError(body.error ?? "Registration failed. Please try again.");
         setPending(false);
+        return;
+      }
+      if (!body.data.verificationRequired) {
+        router.push("/sign-in?registered=1");
         return;
       }
       setRegistered({ email: body.data.email, emailSent: body.data.verificationEmailSent });

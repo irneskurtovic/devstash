@@ -5,6 +5,10 @@ import { createHash, randomBytes } from "node:crypto";
 import { getAppUrl, sendVerificationEmail } from "@/lib/email";
 import { prisma } from "@/lib/prisma";
 
+// On unless explicitly "false", so a forgotten variable in production keeps verification on.
+// Turn off while Resend has no verified domain (its test sender only delivers to the account owner).
+export const EMAIL_VERIFICATION_ENABLED = process.env.EMAIL_VERIFICATION_ENABLED !== "false";
+
 const TOKEN_TTL_MS = 24 * 60 * 60 * 1000;
 const RESEND_COOLDOWN_MS = 60 * 1000;
 

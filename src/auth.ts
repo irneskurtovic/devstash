@@ -7,6 +7,7 @@ import authConfig, { CREDENTIALS_FIELDS } from "@/auth.config";
 import { EmailNotVerifiedError } from "@/lib/auth-errors";
 import { prisma } from "@/lib/prisma";
 import { signInSchema } from "@/lib/validations/auth";
+import { EMAIL_VERIFICATION_ENABLED } from "@/lib/verification";
 
 export const { handlers, auth, signIn, signOut } = NextAuth({
   adapter: PrismaAdapter(prisma),
@@ -33,7 +34,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         const valid = await bcrypt.compare(parsed.data.password, user.password);
         if (!valid) return null;
         // Checked after the password, so it doesn't reveal which emails are registered.
-        if (!user.emailVerified) throw new EmailNotVerifiedError();
+        if (EMAIL_VERIFICATION_ENABLED && !user.emailVerified) throw new EmailNotVerifiedError();
 
         return { id: user.id, name: user.name, email: user.email, image: user.image };
       },

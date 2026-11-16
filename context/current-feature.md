@@ -1,12 +1,26 @@
-# Current Feature
+# Current Feature: Email Verification Toggle
 
 ## Status
 
-Completed
+In Progress
 
 ## Goals
 
+- A single server-side flag turns the email verification system on or off, read in one place (e.g. `EMAIL_VERIFICATION_ENABLED` in `src/lib/verification.ts`)
+- When disabled: registration skips sending the email and goes straight to `/sign-in?registered=1` (no "Check your email" card); credentials sign-in no longer blocks unverified users; `resendVerificationEmail` does nothing
+- When enabled: the current behavior is unchanged
+- `RESEND_API_KEY` is not required while verification is disabled
+- Defaults to enabled when unset, so production stays secure if the variable is forgotten; local `.env` sets it to `false`
+- `npm run build` passes
+
 ## Notes
+
+- Why: no domain is verified on Resend yet, so the test sender (`onboarding@resend.dev`) only delivers to the Resend account owner, and no one else can complete registration.
+- Env var over other options: it is server-only, needs no migration or UI, and matches the existing `ENFORCE_PLAN_LIMITS` pattern from the project overview. Parse strictly: only the string `"false"` disables it.
+- The client doesn't need the flag (no `NEXT_PUBLIC_` variable): the register API response already tells `RegisterForm` whether to show the check-email card (e.g. a `verificationRequired` field alongside `verificationEmailSent`).
+- Users registered while disabled keep `emailVerified = null` (they never verified). If verification is turned back on, they will be asked to verify at sign-in and can use the resend option. The `/api/auth/verify-email` route keeps working either way, so old links still work.
+- GitHub OAuth and the demo user are unaffected.
+- Add the variable to `.env` (and document it alongside `RESEND_API_KEY` / `EMAIL_FROM` / `APP_URL`).
 
 ## History
 

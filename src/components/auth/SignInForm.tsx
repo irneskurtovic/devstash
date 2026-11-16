@@ -35,7 +35,11 @@ function authErrorMessage(code: string | null): string | null {
 export function SignInForm() {
   const searchParams = useSearchParams();
   const callbackUrl = searchParams.get("callbackUrl") ?? "/dashboard";
-  const verified = searchParams.has("verified");
+  const successMessage = searchParams.has("verified")
+    ? "Email verified. You can sign in now."
+    : searchParams.has("registered")
+      ? "Account created. You can sign in now."
+      : null;
 
   const [state, formAction, pending] = useActionState(signInWithCredentials, INITIAL_STATE);
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
@@ -72,9 +76,7 @@ export function SignInForm() {
         <CardDescription>Welcome back to DevStash.</CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
-        {verified && !formError && (
-          <FormAlert variant="success" message="Email verified. You can sign in now." />
-        )}
+        {successMessage && !formError && <FormAlert variant="success" message={successMessage} />}
         <FormAlert message={formError} />
         {state.data?.unverified && <ResendVerificationForm email={state.data.email} />}
 

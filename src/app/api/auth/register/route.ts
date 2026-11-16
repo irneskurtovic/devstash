@@ -4,7 +4,7 @@ import { NextResponse } from "next/server";
 import { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 import { registerSchema } from "@/lib/validations/auth";
-import { sendVerification } from "@/lib/verification";
+import { EMAIL_VERIFICATION_ENABLED, sendVerification } from "@/lib/verification";
 
 const BCRYPT_ROUNDS = 12;
 
@@ -39,17 +39,20 @@ export async function POST(request: Request) {
       select: { id: true, name: true, email: true },
     });
 
+    const verificationRequired = EMAIL_VERIFICATION_ENABLED;
     // The account exists even if the email fails; the user can request a new link.
-    let verificationEmailSent = true;
-    try {
-      await sendVerification(user.email, user.name);
-    } catch (error) {
-      verificationEmailSent = false;
-      console.error("Verification email failed", error);
+    let verificationEmailSent = false;
+    if (verificationRequired) {
+      try {
+        await sendVerification(user.email, user.name);
+        verificationEmailSent = true;
+      } catch (error) {
+        console.error("Verification email failed", error);
+      }
     }
 
     return NextResponse.json(
-      { success: true, data: { ...user, verificationEmailSent }, error: null },
+      { success: true, data: { ...user, verificationRequired, verificationEmailSent }, error: null },
       { status: 201 },
     );
   } catch (error) {
