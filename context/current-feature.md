@@ -1,12 +1,30 @@
-# Current Feature
+# Current Feature: Forgot Password
 
 ## Status
 
-Completed
+In Progress
 
 ## Goals
 
+- "Forgot password?" link on `/sign-in` (next to the password field) leading to `/forgot-password`
+- `/forgot-password` page: email form; always shows the same "If an account exists, we've sent a reset link" message (never reveals whether an email is registered)
+- Reset email sent via Resend (`src/lib/email.ts`) with a link to `/reset-password?token=...`, built from `APP_URL` (never the request host)
+- `/reset-password` page: new password + confirm password form, validated with Zod (same 8–72 char rule as register), client + server
+- On success: password hashed with bcryptjs (12 rounds), token consumed, redirect to `/sign-in?reset=1` with a "Password updated" message
+- Invalid / expired token shows an error state with a link to request a new one
+- Tokens stored in the existing `VerificationToken` model — no migration
+
 ## Notes
+
+- Reuse the verification pattern from `src/lib/verification.ts`: random 32-byte token, only the SHA-256 hash stored, single use, one active token per user (new request replaces old).
+- Namespace the identifier (e.g. `password-reset:<email>`) so reset tokens don't collide with email-verification tokens — `sendVerification` deletes all tokens by `identifier`.
+- Short expiry (1 hour) and a 60s resend cooldown, same derived-from-`expires` approach as `sentRecently`.
+- Only credentials users get a reset email; OAuth-only users (no `password`) get nothing, but the response is identical.
+- Mutations via server actions in `src/actions/auth.ts` returning `{ success, data, error }`; schemas in `src/lib/validations/auth.ts`.
+- Pages go in the `(auth)` route group alongside `sign-in`, `register`, `verify-email`; form ids via `useId()`.
+- Resend's test sender only delivers to the account owner (no verified domain yet) — consider logging the reset link in development so it can be tested locally. Unaffected by `EMAIL_VERIFICATION_ENABLED`.
+- Decided: a successful reset also marks an unverified email as verified (the user proved inbox access).
+- Decided: Resend send failures are logged, not shown, so the response stays identical for registered and unknown emails. In development the reset link is logged to the server console.
 
 ## History
 

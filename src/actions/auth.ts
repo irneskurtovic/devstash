@@ -1,12 +1,19 @@
 "use server";
 
 import { AuthError, CredentialsSignin } from "next-auth";
+import { redirect } from "next/navigation";
 
 import { signIn, signOut } from "@/auth";
 import { EMAIL_NOT_VERIFIED } from "@/lib/auth-errors";
 import { safeCallbackUrl } from "@/lib/auth-redirect";
+import { requestPasswordReset, resetPassword, type ResetPasswordResult } from "@/lib/password-reset";
 import { prisma } from "@/lib/prisma";
-import { resendVerificationSchema, signInSchema } from "@/lib/validations/auth";
+import {
+  forgotPasswordSchema,
+  resendVerificationSchema,
+  resetPasswordSchema,
+  signInSchema,
+} from "@/lib/validations/auth";
 import { EMAIL_VERIFICATION_ENABLED, sendVerification, sentRecently } from "@/lib/verification";
 
 export interface SignInState {
@@ -18,6 +25,18 @@ export interface SignInState {
 export interface ResendVerificationState {
   success: boolean;
   data: { email: string } | null;
+  error: string | null;
+}
+
+export interface ForgotPasswordState {
+  success: boolean;
+  data: { email: string } | null;
+  error: string | null;
+}
+
+export interface ResetPasswordState {
+  success: boolean;
+  data: { tokenStatus: Exclude<ResetPasswordResult, "reset"> } | null;
   error: string | null;
 }
 
@@ -90,6 +109,56 @@ export async function resendVerificationEmail(
   }
 
   return { success: true, data: { email: parsed.data.email }, error: null };
+}
+
+// Always reports success for valid input, so it doesn't reveal which emails are registered.
+export async function requestPasswordResetEmail(
+  _prevState: ForgotPasswordState,
+  formData: FormData,
+): Promise<ForgotPasswordState> {
+  const rawEmail = formData.get("email");
+  const email = typeof rawEmail === "string" ? rawEmail : "";
+  const parsed = forgotPasswordSchema.safeParse({ email });
+  if (!parsed.success) {
+    return { success: false, data: { email }, error: parsed.error.issues[0]?.message ?? "Invalid input" };
+  }
+
+  try {
+    await requestPasswordReset(parsed.data.email);
+  } catch (error) {
+    console.error("Sending password reset email failed", error);
+    return { success: false, data: { email }, error: "Couldn't send the email. Please try again." };
+  }
+
+  return { success: true, data: { email: parsed.data.email }, error: null };
+}
+
+export async function resetPasswordWithToken(
+  _prevState: ResetPasswordState,
+  formData: FormData,
+): Promise<ResetPasswordState> {
+  const parsed = resetPasswordSchema.safeParse({
+    token: formData.get("token"),
+    password: formData.get("password"),
+    confirmPassword: formData.get("confirmPassword"),
+  });
+  if (!parsed.success) {
+    return { success: false, data: null, error: parsed.error.issues[0]?.message ?? "Invalid input" };
+  }
+
+  let result: ResetPasswordResult;
+  try {
+    result = await resetPassword(parsed.data.token, parsed.data.password);
+  } catch (error) {
+    console.error("Password reset failed", error);
+    return { success: false, data: null, error: "Something went wrong. Please try again." };
+  }
+
+  if (result !== "reset") {
+    return { success: false, data: { tokenStatus: result }, error: null };
+  }
+  // Outside the try: redirect() works by throwing.
+  redirect("/sign-in?reset=1");
 }
 
 export async function signInWithGitHub(formData: FormData) {

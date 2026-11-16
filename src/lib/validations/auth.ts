@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 const email = z.email("Enter a valid email address").trim().toLowerCase();
+const newPassword = z.string().min(8, "Password must be at least 8 characters").max(72);
 
 export const signInSchema = z.object({
   email,
@@ -13,7 +14,7 @@ export const registerSchema = z
   .object({
     name: z.string().trim().min(1, "Name is required").max(100),
     email,
-    password: z.string().min(8, "Password must be at least 8 characters").max(72),
+    password: newPassword,
     confirmPassword: z.string(),
   })
   .refine((data) => data.password === data.confirmPassword, {
@@ -22,3 +23,16 @@ export const registerSchema = z
   });
 
 export type RegisterInput = z.infer<typeof registerSchema>;
+
+export const forgotPasswordSchema = z.object({ email });
+
+export const resetPasswordSchema = z
+  .object({
+    token: z.string().min(1, "Reset link is invalid"),
+    password: newPassword,
+    confirmPassword: z.string(),
+  })
+  .refine((data) => data.password === data.confirmPassword, {
+    message: "Passwords do not match",
+    path: ["confirmPassword"],
+  });
