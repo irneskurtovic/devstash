@@ -51,6 +51,16 @@ export async function getRecentItems(limit: number): Promise<ItemSummary[]> {
   return items.map(toItemSummary);
 }
 
+// All of the user's items of one system type, most recently used first.
+export async function getItemsByType(typeName: string): Promise<ItemSummary[]> {
+  const items = await prisma.item.findMany({
+    where: { ...userScope, itemType: { name: typeName, isSystem: true } },
+    select: itemSummarySelect,
+    orderBy: recencyOrder,
+  });
+  return items.map(toItemSummary);
+}
+
 export async function getItemStats(): Promise<ItemStats> {
   const [total, favorites] = await Promise.all([
     prisma.item.count({ where: userScope }),

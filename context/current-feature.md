@@ -1,12 +1,20 @@
-# Current Feature
+# Current Feature: Items List View
 
 ## Status
 
-Completed
+In Progress
 
 ## Goals
 
+- Dynamic route `/items/[type]` (e.g. `/items/snippets`, `/items/notes`)
+- Fetch and display items filtered by type
+- Responsive grid of `ItemCard` components, two columns on medium screens and up
+- Each card has a left border colored by its item type
+- Follow existing codebase patterns
+
 ## Notes
+
+- Spec: `context/features/item-list-view-spec.md`
 
 ## History
 

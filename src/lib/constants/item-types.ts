@@ -19,3 +19,10 @@ export function itemTypeLabel(name: string): string {
   const slug = itemTypeSlug(name);
   return `${slug.charAt(0).toUpperCase()}${slug.slice(1)}`;
 }
+
+export type SystemItemType = (typeof SYSTEM_ITEM_TYPES)[number];
+
+// System item type for a /items route segment, e.g. "snippets" → snippet; undefined if unknown.
+export function systemItemTypeBySlug(slug: string): SystemItemType | undefined {
+  return SYSTEM_ITEM_TYPES.find((type) => itemTypeSlug(type.name) === slug);
+}

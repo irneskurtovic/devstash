@@ -1,10 +1,13 @@
 import { Suspense } from "react";
+import { connection } from "next/server";
 
 import { auth } from "@/auth";
 import { SidebarUser } from "@/components/dashboard/SidebarUser";
 import { Skeleton } from "@/components/ui/skeleton";
 
 async function SidebarUserData() {
+  // Auth.js uses crypto before reading cookies, which breaks prerendering of routes with static params.
+  await connection();
   const session = await auth();
   if (!session?.user) return null;
 
