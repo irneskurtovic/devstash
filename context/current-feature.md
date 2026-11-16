@@ -1,30 +1,12 @@
-# Current Feature: Forgot Password
+# Current Feature
 
 ## Status
 
-In Progress
+Completed
 
 ## Goals
 
-- "Forgot password?" link on `/sign-in` (next to the password field) leading to `/forgot-password`
-- `/forgot-password` page: email form; always shows the same "If an account exists, we've sent a reset link" message (never reveals whether an email is registered)
-- Reset email sent via Resend (`src/lib/email.ts`) with a link to `/reset-password?token=...`, built from `APP_URL` (never the request host)
-- `/reset-password` page: new password + confirm password form, validated with Zod (same 8–72 char rule as register), client + server
-- On success: password hashed with bcryptjs (12 rounds), token consumed, redirect to `/sign-in?reset=1` with a "Password updated" message
-- Invalid / expired token shows an error state with a link to request a new one
-- Tokens stored in the existing `VerificationToken` model — no migration
-
 ## Notes
-
-- Reuse the verification pattern from `src/lib/verification.ts`: random 32-byte token, only the SHA-256 hash stored, single use, one active token per user (new request replaces old).
-- Namespace the identifier (e.g. `password-reset:<email>`) so reset tokens don't collide with email-verification tokens — `sendVerification` deletes all tokens by `identifier`.
-- Short expiry (1 hour) and a 60s resend cooldown, same derived-from-`expires` approach as `sentRecently`.
-- Only credentials users get a reset email; OAuth-only users (no `password`) get nothing, but the response is identical.
-- Mutations via server actions in `src/actions/auth.ts` returning `{ success, data, error }`; schemas in `src/lib/validations/auth.ts`.
-- Pages go in the `(auth)` route group alongside `sign-in`, `register`, `verify-email`; form ids via `useId()`.
-- Resend's test sender only delivers to the account owner (no verified domain yet) — consider logging the reset link in development so it can be tested locally. Unaffected by `EMAIL_VERIFICATION_ENABLED`.
-- Decided: a successful reset also marks an unverified email as verified (the user proved inbox access).
-- Decided: Resend send failures are logged, not shown, so the response stays identical for registered and unknown emails. In development the reset link is logged to the server console.
 
 ## History
 
@@ -46,3 +28,4 @@ In Progress
 - **2026-11-16** — Auth Phase 3 (completed, branch `feature/auth-phase-3`): Custom `/sign-in` and `/register` pages in the `(auth)` route group replace the NextAuth default UI. Sign-in uses server actions in `src/actions/auth.ts` (`signInWithCredentials` via `useActionState`, `signInWithGitHub`, `signOutUser`), client + server Zod validation (`signInSchema`), "Invalid email or password" on `CredentialsSignin`, and maps Auth.js `?error=` codes. Register validates with `registerSchema` on the client, posts to `/api/auth/register`, shows API errors and redirects to `/sign-in?registered=1`. `auth.config.ts` sets `pages.signIn` / `pages.error` to `/sign-in`; `src/proxy.ts` redirects to `/sign-in` with `callbackUrl`, sanitized to same-origin paths by `safeCallbackUrl` (`src/lib/auth-redirect.ts`). Sidebar footer is a server `SidebarUserSection` (`auth()` behind `<Suspense>`) passed to `AppSidebar` as `footer`; the client `SidebarUser` dropdown has a Profile link (`/profile`, page not built yet) and Sign out (redirects to `/sign-in`). Reusable `UserAvatar` (`src/components/shared/`) with `getInitials` (`src/lib/user.ts`). Form ids use `useId()` (Next keeps previous routes mounted, so static ids collided). Added shadcn label + dropdown-menu. `src/lib/mock-data.ts` is now unused.
 - **2026-11-16** — Email Verification on Register (completed, branch `feature/email-verification`): Credentials registration sends a verification link via Resend (`resend`; `src/lib/email.ts`, env `RESEND_API_KEY`, optional `EMAIL_FROM` and `APP_URL` — links use `APP_URL`, never the request host). `src/lib/verification.ts` stores a SHA-256 hash of a random token in `VerificationToken` (24h expiry, one active token per email, single use); `GET /api/auth/verify-email` consumes it, sets `User.emailVerified` and redirects to `/sign-in` or `/verify-email` (invalid/expired state with resend form). Register shows a "Check your email" card (`CheckEmailCard`) instead of redirecting; the account is kept if sending fails. Credentials `authorize` throws `EmailNotVerifiedError` (`src/lib/auth-errors.ts`) after a correct password for unverified users, and the sign-in form offers to resend. `resendVerificationEmail` server action never reveals whether an email exists and has a 60s cooldown. GitHub OAuth unaffected; no migration. Added `scripts/delete-users.ts` (dry run by default, `--confirm` deletes all users except the demo user).
 - **2026-11-16** — Email Verification Toggle (completed, branch `feature/email-verification-toggle`): env `EMAIL_VERIFICATION_ENABLED` (exported from `src/lib/verification.ts`, read once at server start) turns email verification off only when exactly `"false"`; unset means on, so production stays protected. Needed because Resend has no verified domain yet (its test sender only delivers to the account owner); local `.env` sets it to `false`. When off: `POST /api/auth/register` sends no email and returns `verificationRequired: false`, so `RegisterForm` redirects to `/sign-in?registered=1` ("Account created" message restored in `SignInForm`); `authorize` skips the `emailVerified` check; `resendVerificationEmail` is a no-op; `RESEND_API_KEY` is not needed. Users registered while off keep `emailVerified = null` and will be asked to verify if it is turned back on.
+- **2026-11-16** — Forgot Password (completed, branch `feature/forgot-password`): "Forgot password?" link on `/sign-in` → `/forgot-password` (email form, identical "If an account exists…" message for every email; only credentials users get a link; 60s cooldown) → emailed `/reset-password?token=…` link built from `APP_URL`. Tokens reuse `VerificationToken` with identifier `password-reset:<email>`: SHA-256 hash stored, 1h expiry, single use, new request replaces the old one; reset and verification tokens are rejected by each other's flows. `src/lib/password-reset.ts` (`requestPasswordReset`, `getResetTokenStatus`, `resetPassword`), server actions `requestPasswordResetEmail` / `resetPasswordWithToken` in `src/actions/auth.ts`, `forgotPasswordSchema` / `resetPasswordSchema` (8–72 chars, must match). Reset page checks the token server-side before showing the form (`ResetLinkError` for invalid/expired); success hashes with bcryptjs (12 rounds), consumes the token in a transaction, marks an unverified email verified, and redirects to `/sign-in?reset=1`. Send failures are logged, not shown (no account enumeration); in development the reset link is logged to the server console. Shared `generateToken` / `hashToken` in `src/lib/tokens.ts`; `src/lib/email.ts` now builds both emails from one `sendActionEmail` template. Existing JWT sessions are not revoked on reset. No migration.
