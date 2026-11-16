@@ -21,6 +21,8 @@ Read the following to get the full context of the project:
 - `npm run dev` — start the dev server (http://localhost:3000)
 - `npm run build` — production build (also runs type checking)
 - `npm run start` — serve the production build
+- `npm test` — run unit tests once (Vitest; server actions and utilities only, see `context/coding-standards.md`)
+- `npm run test:watch` — run Vitest in watch mode
 - `npm run lint` — ESLint (flat config in `eslint.config.mjs`, extends `eslint-config-next` core-web-vitals + typescript)
 - `npm run db:generate` — generate the Prisma client into `src/generated/prisma` (also runs on `postinstall`)
 - `npm run db:migrate` — create and apply a migration (`prisma migrate dev`; never `db push`)
@@ -44,8 +46,6 @@ Rules:
 - Ask before running anything destructive (DELETE, DROP, TRUNCATE, UPDATE without a narrow WHERE, deleting or resetting branches), even on `development`.
 - Schema changes still go through `prisma migrate dev`, never through MCP SQL.
 
-
-There is no test runner configured yet.
 
 ## Stack and versions
 
