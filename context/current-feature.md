@@ -1,26 +1,12 @@
-# Current Feature: Email Verification Toggle
+# Current Feature
 
 ## Status
 
-In Progress
+Completed
 
 ## Goals
 
-- A single server-side flag turns the email verification system on or off, read in one place (e.g. `EMAIL_VERIFICATION_ENABLED` in `src/lib/verification.ts`)
-- When disabled: registration skips sending the email and goes straight to `/sign-in?registered=1` (no "Check your email" card); credentials sign-in no longer blocks unverified users; `resendVerificationEmail` does nothing
-- When enabled: the current behavior is unchanged
-- `RESEND_API_KEY` is not required while verification is disabled
-- Defaults to enabled when unset, so production stays secure if the variable is forgotten; local `.env` sets it to `false`
-- `npm run build` passes
-
 ## Notes
-
-- Why: no domain is verified on Resend yet, so the test sender (`onboarding@resend.dev`) only delivers to the Resend account owner, and no one else can complete registration.
-- Env var over other options: it is server-only, needs no migration or UI, and matches the existing `ENFORCE_PLAN_LIMITS` pattern from the project overview. Parse strictly: only the string `"false"` disables it.
-- The client doesn't need the flag (no `NEXT_PUBLIC_` variable): the register API response already tells `RegisterForm` whether to show the check-email card (e.g. a `verificationRequired` field alongside `verificationEmailSent`).
-- Users registered while disabled keep `emailVerified = null` (they never verified). If verification is turned back on, they will be asked to verify at sign-in and can use the resend option. The `/api/auth/verify-email` route keeps working either way, so old links still work.
-- GitHub OAuth and the demo user are unaffected.
-- Add the variable to `.env` (and document it alongside `RESEND_API_KEY` / `EMAIL_FROM` / `APP_URL`).
 
 ## History
 
@@ -41,3 +27,4 @@ In Progress
 - **2026-11-16** — Auth Phase 2 (completed, branch `feature/auth-phase-2`): Email/password sign-in via the Auth.js Credentials provider alongside GitHub. Split pattern: `src/auth.config.ts` has an edge-safe placeholder (`authorize: () => null`) and exports shared `CREDENTIALS_FIELDS`; `src/auth.ts` swaps in the real provider (Zod-parsed input, user lookup by lowercased email, `bcrypt.compare`; OAuth-only users with no password are rejected). `POST /api/auth/register` (`src/app/api/auth/register/route.ts`) validates name/email/password/confirmPassword with Zod (password 8–72 chars, must match), returns `{ success, data, error }` with 201 / 400 / 409 (duplicate email, incl. concurrent `P2002`) / 500, and hashes with bcryptjs (12 rounds). Schemas in `src/lib/validations/auth.ts`. Added `zod` (v4). No migration (`User.password` already existed). Local production builds (`npm run start`) need `AUTH_TRUST_HOST=true`.
 - **2026-11-16** — Auth Phase 3 (completed, branch `feature/auth-phase-3`): Custom `/sign-in` and `/register` pages in the `(auth)` route group replace the NextAuth default UI. Sign-in uses server actions in `src/actions/auth.ts` (`signInWithCredentials` via `useActionState`, `signInWithGitHub`, `signOutUser`), client + server Zod validation (`signInSchema`), "Invalid email or password" on `CredentialsSignin`, and maps Auth.js `?error=` codes. Register validates with `registerSchema` on the client, posts to `/api/auth/register`, shows API errors and redirects to `/sign-in?registered=1`. `auth.config.ts` sets `pages.signIn` / `pages.error` to `/sign-in`; `src/proxy.ts` redirects to `/sign-in` with `callbackUrl`, sanitized to same-origin paths by `safeCallbackUrl` (`src/lib/auth-redirect.ts`). Sidebar footer is a server `SidebarUserSection` (`auth()` behind `<Suspense>`) passed to `AppSidebar` as `footer`; the client `SidebarUser` dropdown has a Profile link (`/profile`, page not built yet) and Sign out (redirects to `/sign-in`). Reusable `UserAvatar` (`src/components/shared/`) with `getInitials` (`src/lib/user.ts`). Form ids use `useId()` (Next keeps previous routes mounted, so static ids collided). Added shadcn label + dropdown-menu. `src/lib/mock-data.ts` is now unused.
 - **2026-11-16** — Email Verification on Register (completed, branch `feature/email-verification`): Credentials registration sends a verification link via Resend (`resend`; `src/lib/email.ts`, env `RESEND_API_KEY`, optional `EMAIL_FROM` and `APP_URL` — links use `APP_URL`, never the request host). `src/lib/verification.ts` stores a SHA-256 hash of a random token in `VerificationToken` (24h expiry, one active token per email, single use); `GET /api/auth/verify-email` consumes it, sets `User.emailVerified` and redirects to `/sign-in` or `/verify-email` (invalid/expired state with resend form). Register shows a "Check your email" card (`CheckEmailCard`) instead of redirecting; the account is kept if sending fails. Credentials `authorize` throws `EmailNotVerifiedError` (`src/lib/auth-errors.ts`) after a correct password for unverified users, and the sign-in form offers to resend. `resendVerificationEmail` server action never reveals whether an email exists and has a 60s cooldown. GitHub OAuth unaffected; no migration. Added `scripts/delete-users.ts` (dry run by default, `--confirm` deletes all users except the demo user).
+- **2026-11-16** — Email Verification Toggle (completed, branch `feature/email-verification-toggle`): env `EMAIL_VERIFICATION_ENABLED` (exported from `src/lib/verification.ts`, read once at server start) turns email verification off only when exactly `"false"`; unset means on, so production stays protected. Needed because Resend has no verified domain yet (its test sender only delivers to the account owner); local `.env` sets it to `false`. When off: `POST /api/auth/register` sends no email and returns `verificationRequired: false`, so `RegisterForm` redirects to `/sign-in?registered=1` ("Account created" message restored in `SignInForm`); `authorize` skips the `emailVerified` check; `resendVerificationEmail` is a no-op; `RESEND_API_KEY` is not needed. Users registered while off keep `emailVerified = null` and will be asked to verify if it is turned back on.
