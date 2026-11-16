@@ -4,8 +4,9 @@ import NextAuth from "next-auth";
 import Credentials from "next-auth/providers/credentials";
 
 import authConfig, { CREDENTIALS_FIELDS } from "@/auth.config";
-import { EmailNotVerifiedError } from "@/lib/auth-errors";
+import { EmailNotVerifiedError, RateLimitedError } from "@/lib/auth-errors";
 import { prisma } from "@/lib/prisma";
+import { getClientIp, rateLimit, rateLimitKey } from "@/lib/rate-limit";
 import { signInSchema } from "@/lib/validations/auth";
 import { EMAIL_VERIFICATION_ENABLED } from "@/lib/verification";
 
@@ -21,9 +22,13 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
     ),
     Credentials({
       credentials: CREDENTIALS_FIELDS,
-      async authorize(credentials) {
+      async authorize(credentials, request) {
         const parsed = signInSchema.safeParse(credentials);
         if (!parsed.success) return null;
+
+        // Checked here (not only in the sign-in action) so direct callback requests are limited too.
+        const key = rateLimitKey(getClientIp(request.headers), parsed.data.email);
+        if (!(await rateLimit("login", key)).success) throw new RateLimitedError();
 
         const user = await prisma.user.findUnique({
           where: { email: parsed.data.email },

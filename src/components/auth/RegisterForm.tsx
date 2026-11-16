@@ -3,6 +3,7 @@
 import { useId, useState, type ChangeEvent, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { toast } from "sonner";
 import { CheckEmailCard } from "@/components/auth/CheckEmailCard";
 import { FieldError } from "@/components/auth/FieldError";
 import { FormAlert } from "@/components/auth/FormAlert";
@@ -68,6 +69,11 @@ export function RegisterForm() {
         body: JSON.stringify(values),
       });
       const body = (await response.json()) as RegisterResponse;
+      if (response.status === 429) {
+        toast.error(body.error ?? "Too many attempts. Please try again later.");
+        setPending(false);
+        return;
+      }
       if (!response.ok || !body.success || !body.data) {
         setFormError(body.error ?? "Registration failed. Please try again.");
         setPending(false);

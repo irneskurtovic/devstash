@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { useRateLimitToast } from "@/hooks/use-rate-limit-toast";
 import { forgotPasswordSchema } from "@/lib/validations/auth";
 
 const INITIAL_STATE: ForgotPasswordState = { success: false, data: null, error: null };
@@ -18,6 +19,7 @@ export function ForgotPasswordForm() {
   const [state, formAction, pending] = useActionState(requestPasswordResetEmail, INITIAL_STATE);
   const [emailError, setEmailError] = useState<string | undefined>();
   const id = useId();
+  useRateLimitToast(state);
 
   // Client-side check before the server action runs; the action validates again.
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -43,7 +45,7 @@ export function ForgotPasswordForm() {
             message="If an account exists for that email, we've sent a reset link. It expires in 1 hour."
           />
         )}
-        <FormAlert message={state.error} />
+        <FormAlert message={state.rateLimited ? null : state.error} />
 
         <form action={formAction} onSubmit={handleSubmit} noValidate className="space-y-4">
           <div className="space-y-2">

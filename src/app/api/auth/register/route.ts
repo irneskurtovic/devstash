@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 
 import { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
+import { getClientIp, rateLimit, rateLimitMessage, retryAfterSeconds } from "@/lib/rate-limit";
 import { registerSchema } from "@/lib/validations/auth";
 import { EMAIL_VERIFICATION_ENABLED, sendVerification } from "@/lib/verification";
 
@@ -13,6 +14,14 @@ function errorResponse(error: string, status: number) {
 }
 
 export async function POST(request: Request) {
+  const { success: allowed, reset } = await rateLimit("register", getClientIp(request.headers));
+  if (!allowed) {
+    return NextResponse.json(
+      { success: false, data: null, error: rateLimitMessage(reset) },
+      { status: 429, headers: { "Retry-After": String(retryAfterSeconds(reset)) } },
+    );
+  }
+
   let body: unknown;
   try {
     body = await request.json();
