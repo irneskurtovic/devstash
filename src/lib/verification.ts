@@ -1,9 +1,8 @@
 import "server-only";
 
-import { createHash, randomBytes } from "node:crypto";
-
 import { getAppUrl, sendVerificationEmail } from "@/lib/email";
 import { prisma } from "@/lib/prisma";
+import { generateToken, hashToken, PASSWORD_RESET_PREFIX } from "@/lib/tokens";
 
 // On unless explicitly "false", so a forgotten variable in production keeps verification on.
 // Turn off while Resend has no verified domain (its test sender only delivers to the account owner).
@@ -14,14 +13,9 @@ const RESEND_COOLDOWN_MS = 60 * 1000;
 
 export type VerifyEmailResult = "verified" | "invalid" | "expired";
 
-// Only a hash is stored, so a database leak doesn't expose usable links.
-function hashToken(token: string): string {
-  return createHash("sha256").update(token).digest("hex");
-}
-
 // Replaces any earlier token for this email (only the latest link works) and emails the new link.
 export async function sendVerification(email: string, name: string | null): Promise<void> {
-  const token = randomBytes(32).toString("base64url");
+  const token = generateToken();
 
   await prisma.$transaction([
     prisma.verificationToken.deleteMany({ where: { identifier: email } }),
@@ -46,7 +40,8 @@ export async function sentRecently(email: string): Promise<boolean> {
 // Consumes the token (single use) and marks the user's email as verified.
 export async function verifyEmailToken(token: string): Promise<VerifyEmailResult> {
   const record = await prisma.verificationToken.findUnique({ where: { token: hashToken(token) } });
-  if (!record) return "invalid";
+  // A password reset token is never accepted as a verification link.
+  if (!record || record.identifier.startsWith(PASSWORD_RESET_PREFIX)) return "invalid";
 
   await prisma.verificationToken.delete({ where: { token: record.token } }).catch(() => null);
   if (record.expires < new Date()) return "expired";

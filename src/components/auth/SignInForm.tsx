@@ -37,9 +37,11 @@ export function SignInForm() {
   const callbackUrl = searchParams.get("callbackUrl") ?? "/dashboard";
   const successMessage = searchParams.has("verified")
     ? "Email verified. You can sign in now."
-    : searchParams.has("registered")
-      ? "Account created. You can sign in now."
-      : null;
+    : searchParams.has("reset")
+      ? "Password updated. Sign in with your new password."
+      : searchParams.has("registered")
+        ? "Account created. You can sign in now."
+        : null;
 
   const [state, formAction, pending] = useActionState(signInWithCredentials, INITIAL_STATE);
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
@@ -96,7 +98,15 @@ export function SignInForm() {
             <FieldError id={`${id}-email-error`} message={fieldErrors.email} />
           </div>
           <div className="space-y-2">
-            <Label htmlFor={`${id}-password`}>Password</Label>
+            <div className="flex items-center justify-between">
+              <Label htmlFor={`${id}-password`}>Password</Label>
+              <Link
+                href="/forgot-password"
+                className="text-xs text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+              >
+                Forgot password?
+              </Link>
+            </div>
             <Input
               id={`${id}-password`}
               name="password"
