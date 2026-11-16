@@ -1,27 +1,12 @@
-# Current Feature: Item Drawer
+# Current Feature
 
 ## Status
 
-In Progress
+Not Started
 
 ## Goals
 
-- Clicking an `ItemCard` opens a right-side shadcn `Sheet` drawer with that item's full details (no page navigation; this is the item detail view)
-- Works on both `/dashboard` and `/items/[type]`
-- Client wrapper component manages drawer state, since the pages are server components
-- Action bar: Favorite (star, yellow when active), Pin, Copy, Edit (pencil), and Delete (trash, right-aligned) — layout per screenshot
-- Full item detail (content, collections, language, etc.) fetched on click from `GET /api/items/[id]`, with an auth check
-- Query function for item detail lives in `src/lib/db/items.ts` and is called by the API route
-- Skeleton/loading state in the drawer while fetching
-- Feels snappy
-
 ## Notes
-
-- Spec: `context/features/item-drawer-spec.md`
-- Visual reference: `context/screenshots/dashboard-ui-drawer.png`
-- Card data (title, description, tags, etc.) still comes from the server components as before
-- Display only for now: code editor and item-specific extras come later
-- Enforce ownership on the detail query (item must belong to the current user; other users' items → 404)
 
 ## History
 
@@ -48,3 +33,4 @@ In Progress
 - **2026-11-16** — Rate Limiting for Auth (completed, branch `feature/rate-limiting`): Upstash Redis (`@upstash/redis` + `@upstash/ratelimit`) sliding-window limits in `src/lib/rate-limit.ts` (`rateLimit`, `peekRateLimit`, `getClientIp` from first `x-forwarded-for` entry then `x-real-ip`, `rateLimitKey` with lowercased email, `rateLimitMessage`, `retryAfterSeconds`; 2s timeout). Fails open with a logged warning when `UPSTASH_REDIS_REST_URL` / `UPSTASH_REDIS_REST_TOKEN` are unset or Upstash errors. Credentials sign-in 5/15 min by IP + email, enforced in `authorize` (`src/auth.ts`; Auth.js forwards the action's headers) so direct `/api/auth/callback/credentials` calls are covered and each attempt counts once; it throws `RateLimitedError` (`rate_limited`, `src/lib/auth-errors.ts`) and `signInWithCredentials` reads the reset time with `peekRateLimit` (no extra count). Every attempt counts, including successes; invalid input does not. `POST /api/auth/register` 3/1 h by IP → 429 with `Retry-After`. Server actions: forgot password 3/1 h (IP), reset password 5/15 min (IP), resend verification 3/15 min (IP + email; skipped when verification is off); existing 60s per-email cooldowns kept, messages don't reveal accounts. Action states gained optional `rateLimited`; forms show it as a toast via `useRateLimitToast` (`src/hooks/`) instead of the inline alert, and `RegisterForm` toasts on 429. Added shadcn Sonner (`<Toaster theme="dark" richColors position="top-center" />` in the root layout; pulled in `next-themes`). Counters persist in Redis across server restarts. Message: "Too many attempts. Please try again in X minutes."
 - **2026-11-16** — Items List View (completed, branch `feature/item-list-view`): `/items/[type]` page (`src/app/(app)/items/[type]/page.tsx`) lists the user's items of one system type as `ItemCard`s in a grid (one column, two from `md`), each with its type-colored left border; header shows the type icon and plural label. `systemItemTypeBySlug()` in `src/lib/constants/item-types.ts` maps the route segment to a system type; unknown slugs 404. `getItemsByType(typeName)` in `src/lib/db/items.ts` reuses `itemSummarySelect` and recency ordering (still scoped to the demo user, no limit). `generateStaticParams` prerenders a shell per type; `params` is read inside `<Suspense>` (Next warns about blocking navigations otherwise) and items stream behind a second `<Suspense>` with `connection()`. `generateMetadata` sets "<Type> · DevStash". Proxy matcher now includes `/items/:path*`. `SidebarUserSection` calls `connection()` before `auth()`, since Auth.js uses `crypto` before reading cookies, which broke prerendering of routes with static params. Empty state "No <type> yet.".
 - **2026-11-16** — Vitest Setup + Item Grid Columns (completed, branch `feature/vitest-setup`): Vitest 5 (`vitest.config.mts`, Node environment, `resolve.tsconfigPaths` for `@/`, `server-only` aliased to its no-op `empty.js`, mocks/env stubs restored between tests) for unit testing server actions and utilities only (no component tests). Scripts `npm test` (`vitest run`) and `npm run test:watch`. Tests sit next to the code as `*.test.ts`: `auth-redirect`, `user`, `tokens`, `item-types`, `rate-limit` helpers (fake timers), auth validation schemas, and `actions/profile` with `@/auth` and `@/lib/account` mocked via `vi.mock` (36 tests, no DB). Fixed the shared email schema to trim/lowercase before validating (`z.string().trim().toLowerCase().pipe(z.email(...))`); Zod 4's `z.email().trim()` rejected addresses with surrounding spaces. `/items/[type]` grid (and its skeleton) now has three columns from `lg`. Bumped `@types/node` to `^22` (Vitest 5 peer). Docs: Testing section in `coding-standards.md`, workflow test step and commit rule in `ai-interaction.md`, test commands in `CLAUDE.md`, `test` action in the feature skill.
+- **2026-11-17** — Item Drawer (completed, branch `feature/item-drawer`): Clicking an `ItemCard` on `/dashboard` or `/items/[type]` opens a right-side shadcn `Sheet` with the item's full details (no navigation). `ItemDrawerProvider` (`src/components/items/`) wraps the `(app)` layout content and owns drawer state; `ItemCard` stays a server component and renders a client `ItemDrawerTrigger` (invisible button stretched over the card, `aria-label` "Open <title>"). The card's `ItemSummary` renders the header, description and tags instantly; full detail loads from `GET /api/items/[id]` (`src/app/api/items/[id]/route.ts`: 401 signed out, 404 missing/not owned, `{ success, data, error }`) via `getItemDetail(id)` in `src/lib/db/items.ts` (scoped with `userScope`, so still the demo user's items, consistent with the cards). Content, language, collections and Updated date show skeletons until loaded; reopening aborts the previous request. `ItemDetail` / `ItemDetailJson` types; client helpers `fetchItemDetail`, `parseItemDetail`, `getItemCopyText` in `src/lib/item-detail.ts`; `formatItemLongDate` in `src/lib/items.ts`. Content shows as a read-only monospace block (TEXT), link (URL) or file name (FILE). Action bar: Favorite (yellow when active) and Pin reflect state, Copy writes content/URL/file URL to the clipboard with a toast, Edit and Delete (right-aligned) have no behavior yet. Tests for the helpers and `getItemDetail` (Prisma mocked); 53 tests.
