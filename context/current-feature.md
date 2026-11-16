@@ -1,28 +1,12 @@
-# Current Feature: Auth Phase 2 — Email/Password Credentials
+# Current Feature
 
 ## Status
 
-In Progress
+Completed
 
 ## Goals
 
-- Credentials (email/password) provider added alongside GitHub OAuth
-- `User.password` field present (add via migration only if missing — already in schema)
-- `src/auth.config.ts` has a Credentials provider placeholder (`authorize: () => null`) for edge compatibility
-- `src/auth.ts` overrides Credentials with real validation: look up user by email, compare with `bcryptjs`
-- `POST /api/auth/register` accepts `name`, `email`, `password`, `confirmPassword`; validates passwords match, rejects existing users, hashes with `bcryptjs`, creates the user, returns success/error JSON
-- Sign in with email/password at `/api/auth/signin` redirects to `/dashboard`
-- GitHub OAuth still works
-
 ## Notes
-
-- Split pattern: placeholder provider in `auth.config.ts` (no Prisma/bcrypt on the edge), real `authorize` in `auth.ts`
-- JWT session strategy is already set (required by Credentials)
-- Validate request input with Zod (coding standards); return `{ success, data, error }`-style responses
-- Test registration via curl:
-  `curl -X POST http://localhost:3000/api/auth/register -H "Content-Type: application/json" -d '{"name":"Test","email":"test@test.com","password":"password123","confirmPassword":"password123"}'`
-- Reference: https://authjs.dev/getting-started/authentication/credentials
-- Spec: `context/features/auth-phase-2-spec.md`
 
 ## History
 
@@ -40,3 +24,4 @@ In Progress
 - **2026-11-15** — Add Pro Badge to Sidebar (completed, branch `feature/add-pro-badge-sidebar`): Files and Images in the sidebar types list show a subtle shadcn `Badge` (outline, pill, muted background, tiny uppercase `PRO`) directly after the type name, hidden when the sidebar is icon-collapsed; counts stay right-aligned. `SidebarItemType` gained `proOnly`, set in `getSidebarItemTypes()` from `proOnly` in `SYSTEM_ITEM_TYPES` (no hardcoded names).
 - **2026-11-15** — Code Scan Quick Wins (completed, branch `feature/code-scan-quick-wins`): low-risk fixes from a code scan. `getCollectionsByActivity()` wrapped in React `cache()` so the dashboard page and sidebar share one query per request. `prisma/seed.mts` always seeds system types but only seeds the demo user and its data when `SEED_DEMO=true` (dev only; production seeds without it). `getPinnedItems(limit)` takes a limit (dashboard shows 10). Shared `userScope` (`src/lib/db/current-user.ts`), `itemTypeSelect` (`src/lib/db/item-types.ts`) and `ItemTypeSummary` (`src/types/item-type.ts`) replace duplicates; `itemTypeSlug` / `itemTypeLabel` helpers in `src/lib/constants/item-types.ts`; dashboard stats type moved to `src/types/dashboard.ts` as `DashboardStatsData`. Deferred: SQL-side collection activity sorting, filtering by `userId` instead of email, type colors as `@theme` tokens, splitting `dashboard/page.tsx` into section components.
 - **2026-11-16** — Auth Phase 1 (completed, branch `feature/auth-phase-1`): NextAuth v5 (`next-auth@5.0.0-beta.32`) with `@auth/prisma-adapter` and GitHub OAuth. Split config for edge compatibility: `src/auth.config.ts` (GitHub provider + `session` callback copying `token.sub` to `session.user.id`, no adapter) and `src/auth.ts` (Prisma adapter on the existing `prisma` client, `session: { strategy: "jwt" }`). Handlers at `src/app/api/auth/[...nextauth]/route.ts`. `src/proxy.ts` (named `proxy` export, matcher `/dashboard/:path*`) redirects signed-out users to the default `/api/auth/signin` with `callbackUrl`. `src/types/next-auth.d.ts` adds `user.id` to `Session`. Env: `AUTH_SECRET`, `AUTH_GITHUB_ID`, `AUTH_GITHUB_SECRET`. Dashboard data is still scoped to the demo user.
+- **2026-11-16** — Auth Phase 2 (completed, branch `feature/auth-phase-2`): Email/password sign-in via the Auth.js Credentials provider alongside GitHub. Split pattern: `src/auth.config.ts` has an edge-safe placeholder (`authorize: () => null`) and exports shared `CREDENTIALS_FIELDS`; `src/auth.ts` swaps in the real provider (Zod-parsed input, user lookup by lowercased email, `bcrypt.compare`; OAuth-only users with no password are rejected). `POST /api/auth/register` (`src/app/api/auth/register/route.ts`) validates name/email/password/confirmPassword with Zod (password 8–72 chars, must match), returns `{ success, data, error }` with 201 / 400 / 409 (duplicate email, incl. concurrent `P2002`) / 500, and hashes with bcryptjs (12 rounds). Schemas in `src/lib/validations/auth.ts`. Added `zod` (v4). No migration (`User.password` already existed). Local production builds (`npm run start`) need `AUTH_TRUST_HOST=true`.
