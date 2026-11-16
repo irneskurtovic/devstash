@@ -1,10 +1,11 @@
 import "server-only";
 
 import type { Prisma } from "@/generated/prisma/client";
-import { SYSTEM_ITEM_TYPES, itemTypeSlug } from "@/lib/constants/item-types";
+import { SYSTEM_ITEM_TYPES, editableItemFields, itemTypeSlug } from "@/lib/constants/item-types";
 import { prisma } from "@/lib/prisma";
 import { userScope } from "@/lib/db/current-user";
 import { itemTypeSelect } from "@/lib/db/item-types";
+import type { UpdateItemData } from "@/lib/validations/items";
 import type { ItemDetail, ItemStats, ItemSummary, SidebarItemType } from "@/types/item";
 
 const itemSummarySelect = {
@@ -76,21 +77,61 @@ const itemDetailSelect = {
   },
 } satisfies Prisma.ItemSelect;
 
+type ItemDetailRow = Prisma.ItemGetPayload<{ select: typeof itemDetailSelect }>;
+
+function toItemDetail({ itemType, tags, collections, ...item }: ItemDetailRow): ItemDetail {
+  return {
+    ...item,
+    type: itemType,
+    tags: tags.map(({ tag }) => tag.name),
+    collections: collections.map(({ collection }) => collection),
+  };
+}
+
 // One of the user's items with everything the item drawer shows; null if missing or not owned.
 export async function getItemDetail(id: string): Promise<ItemDetail | null> {
   const item = await prisma.item.findFirst({
     where: { ...userScope, id },
     select: itemDetailSelect,
   });
-  if (!item) return null;
+  return item ? toItemDetail(item) : null;
+}
 
-  const { itemType, tags, collections, ...rest } = item;
-  return {
-    ...rest,
-    type: itemType,
-    tags: tags.map(({ tag }) => tag.name),
-    collections: collections.map(({ collection }) => collection),
-  };
+// Updates one of the user's items and replaces its tags; null if missing or not owned.
+// Type-specific fields are only written when the item's type has them.
+export async function updateItem(id: string, data: UpdateItemData): Promise<ItemDetail | null> {
+  const existing = await prisma.item.findFirst({
+    where: { ...userScope, id },
+    select: { userId: true, itemType: { select: { name: true } } },
+  });
+  if (!existing) return null;
+
+  const { userId } = existing;
+  const fields = editableItemFields(existing.itemType.name);
+
+  const item = await prisma.item.update({
+    where: { id },
+    data: {
+      title: data.title,
+      description: data.description,
+      ...(fields.content && { content: data.content }),
+      ...(fields.language && { language: data.language }),
+      ...(fields.url && { url: data.url }),
+      tags: {
+        deleteMany: {},
+        create: data.tags.map((name) => ({
+          tag: {
+            connectOrCreate: {
+              where: { userId_name: { userId, name } },
+              create: { name, user: { connect: { id: userId } } },
+            },
+          },
+        })),
+      },
+    },
+    select: itemDetailSelect,
+  });
+  return toItemDetail(item);
 }
 
 export async function getItemStats(): Promise<ItemStats> {

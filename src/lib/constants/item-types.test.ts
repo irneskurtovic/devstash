@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { itemTypeLabel, itemTypeSlug, SYSTEM_ITEM_TYPES, systemItemTypeBySlug } from "./item-types";
+import { editableItemFields, itemTypeLabel, itemTypeSlug, SYSTEM_ITEM_TYPES, systemItemTypeBySlug } from "./item-types";
 
 describe("item type helpers", () => {
   it("builds plural slugs and labels", () => {
@@ -17,5 +17,28 @@ describe("item type helpers", () => {
   it("returns undefined for unknown or singular slugs", () => {
     expect(systemItemTypeBySlug("snippet")).toBeUndefined();
     expect(systemItemTypeBySlug("videos")).toBeUndefined();
+  });
+});
+
+describe("editableItemFields", () => {
+  it("gives snippets and commands content and language", () => {
+    expect(editableItemFields("snippet")).toEqual({ content: true, language: true, url: false });
+    expect(editableItemFields("command")).toEqual({ content: true, language: true, url: false });
+  });
+
+  it("gives prompts and notes content only", () => {
+    expect(editableItemFields("prompt")).toEqual({ content: true, language: false, url: false });
+    expect(editableItemFields("note")).toEqual({ content: true, language: false, url: false });
+  });
+
+  it("gives links a URL only", () => {
+    expect(editableItemFields("link")).toEqual({ content: false, language: false, url: true });
+  });
+
+  it("gives file types and unknown types no type-specific fields", () => {
+    const none = { content: false, language: false, url: false };
+    expect(editableItemFields("file")).toEqual(none);
+    expect(editableItemFields("image")).toEqual(none);
+    expect(editableItemFields("video")).toEqual(none);
   });
 });

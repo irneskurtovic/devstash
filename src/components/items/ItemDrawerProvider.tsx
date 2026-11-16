@@ -25,6 +25,7 @@ export function ItemDrawerProvider({ children }: { children: React.ReactNode }) 
   const [summary, setSummary] = useState<ItemSummary | null>(null);
   const [detail, setDetail] = useState<ItemDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [openKey, setOpenKey] = useState(0);
   const requestRef = useRef<AbortController | null>(null);
 
   const openItem = useCallback((item: ItemSummary) => {
@@ -35,6 +36,7 @@ export function ItemDrawerProvider({ children }: { children: React.ReactNode }) 
     setSummary(item);
     setDetail(null);
     setError(null);
+    setOpenKey((key) => key + 1);
     setOpen(true);
 
     fetchItemDetail(item.id, controller.signal)
@@ -50,12 +52,26 @@ export function ItemDrawerProvider({ children }: { children: React.ReactNode }) 
     if (!nextOpen) requestRef.current?.abort();
   }, []);
 
+  // Saved edits replace both the card data and the full detail shown in the drawer.
+  const handleItemUpdated = useCallback((item: ItemDetail) => {
+    setSummary(item);
+    setDetail(item);
+  }, []);
+
   const value = useMemo(() => ({ openItem }), [openItem]);
 
   return (
     <ItemDrawerContext.Provider value={value}>
       {children}
-      <ItemDrawer open={open} onOpenChange={handleOpenChange} summary={summary} detail={detail} error={error} />
+      <ItemDrawer
+        open={open}
+        onOpenChange={handleOpenChange}
+        openKey={openKey}
+        summary={summary}
+        detail={detail}
+        error={error}
+        onItemUpdated={handleItemUpdated}
+      />
     </ItemDrawerContext.Provider>
   );
 }

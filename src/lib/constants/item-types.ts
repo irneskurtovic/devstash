@@ -26,3 +26,22 @@ export type SystemItemType = (typeof SYSTEM_ITEM_TYPES)[number];
 export function systemItemTypeBySlug(slug: string): SystemItemType | undefined {
   return SYSTEM_ITEM_TYPES.find((type) => itemTypeSlug(type.name) === slug);
 }
+
+export interface EditableItemFields {
+  content: boolean;
+  language: boolean;
+  url: boolean;
+}
+
+const CONTENT_TYPES: ReadonlySet<string> = new Set(["snippet", "prompt", "command", "note"]);
+const LANGUAGE_TYPES: ReadonlySet<string> = new Set(["snippet", "command"]);
+const URL_TYPES: ReadonlySet<string> = new Set(["link"]);
+
+// Type-specific fields the item editor shows (and the update query writes) for a type.
+export function editableItemFields(typeName: string): EditableItemFields {
+  return {
+    content: CONTENT_TYPES.has(typeName),
+    language: LANGUAGE_TYPES.has(typeName),
+    url: URL_TYPES.has(typeName),
+  };
+}
