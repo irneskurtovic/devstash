@@ -2,8 +2,7 @@
 
 import { useId, useState, type ChangeEvent, type FormEvent } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-
+import { CheckEmailCard } from "@/components/auth/CheckEmailCard";
 import { FieldError } from "@/components/auth/FieldError";
 import { FormAlert } from "@/components/auth/FormAlert";
 import { Button } from "@/components/ui/button";
@@ -17,6 +16,7 @@ type FieldErrors = Partial<Record<Field, string>>;
 
 interface RegisterResponse {
   success: boolean;
+  data: { email: string; verificationEmailSent: boolean } | null;
   error: string | null;
 }
 
@@ -30,11 +30,11 @@ const FIELDS: { name: Field; label: string; type: string; autoComplete: string }
 const EMPTY_VALUES: RegisterInput = { name: "", email: "", password: "", confirmPassword: "" };
 
 export function RegisterForm() {
-  const router = useRouter();
   const [values, setValues] = useState<RegisterInput>(EMPTY_VALUES);
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+  const [registered, setRegistered] = useState<{ email: string; emailSent: boolean } | null>(null);
   const id = useId();
 
   function handleChange(event: ChangeEvent<HTMLInputElement>) {
@@ -66,16 +66,20 @@ export function RegisterForm() {
         body: JSON.stringify(values),
       });
       const body = (await response.json()) as RegisterResponse;
-      if (!response.ok || !body.success) {
+      if (!response.ok || !body.success || !body.data) {
         setFormError(body.error ?? "Registration failed. Please try again.");
         setPending(false);
         return;
       }
-      router.push("/sign-in?registered=1");
+      setRegistered({ email: body.data.email, emailSent: body.data.verificationEmailSent });
     } catch {
       setFormError("Something went wrong. Please try again.");
       setPending(false);
     }
+  }
+
+  if (registered) {
+    return <CheckEmailCard email={registered.email} emailSent={registered.emailSent} />;
   }
 
   return (

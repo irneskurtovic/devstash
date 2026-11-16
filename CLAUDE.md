@@ -28,6 +28,23 @@ Read the following to get the full context of the project:
 - `npm run db:test` — print the demo user's data from the database (`scripts/test-db.ts`)
 - `npx prisma db seed` — seed system item types, plus the demo user when `SEED_DEMO=true` (dev only) (`prisma/seed.mts`, idempotent)
 
+## Neon Database (MCP)
+
+When using the Neon MCP tools, always target:
+
+- **Project:** DevStash (`noisy-bonus-97226924`)
+- **Branch:** `development` (`br-wild-smoke-b9xpbtj4`)
+- **Database:** `neondb`
+
+Rules:
+
+- Always pass `project_id` and `branch_id` explicitly on every call. Never omit `branch_id`, because the project's default branch is **production**.
+- **Never touch the `production` branch (`br-ancient-surf-b9s88cc7`)** unless I explicitly say "production" in my request. This covers reads, queries, schema changes and branch operations.
+- If a request is ambiguous about which branch to use, use `development`.
+- Ask before running anything destructive (DELETE, DROP, TRUNCATE, UPDATE without a narrow WHERE, deleting or resetting branches), even on `development`.
+- Schema changes still go through `prisma migrate dev`, never through MCP SQL.
+
+
 There is no test runner configured yet.
 
 ## Stack and versions

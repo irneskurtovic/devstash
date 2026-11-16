@@ -4,6 +4,7 @@ import { NextResponse } from "next/server";
 import { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 import { registerSchema } from "@/lib/validations/auth";
+import { sendVerification } from "@/lib/verification";
 
 const BCRYPT_ROUNDS = 12;
 
@@ -38,7 +39,19 @@ export async function POST(request: Request) {
       select: { id: true, name: true, email: true },
     });
 
-    return NextResponse.json({ success: true, data: user, error: null }, { status: 201 });
+    // The account exists even if the email fails; the user can request a new link.
+    let verificationEmailSent = true;
+    try {
+      await sendVerification(user.email, user.name);
+    } catch (error) {
+      verificationEmailSent = false;
+      console.error("Verification email failed", error);
+    }
+
+    return NextResponse.json(
+      { success: true, data: { ...user, verificationEmailSent }, error: null },
+      { status: 201 },
+    );
   } catch (error) {
     // A concurrent request may have created the same email between the check and the insert.
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
