@@ -20,6 +20,7 @@ const {
   createItem,
   deleteItem,
   getItemDetail,
+  getFavoriteItems,
   getItemFile,
   getItemsByType,
   getItemsInCollection,
@@ -111,6 +112,29 @@ describe("getItemsInCollection", () => {
     expect(count).toHaveBeenCalledWith({ where });
     expect(findMany).toHaveBeenCalledWith(expect.objectContaining({ where, skip: 0, take: PER_PAGE }));
     expect(result).toMatchObject({ total: 1, page: 1, pageCount: 1 });
+  });
+});
+
+describe("getFavoriteItems", () => {
+  it("loads the current user's favorite items, most recently updated first", async () => {
+    findMany.mockResolvedValue([row]);
+
+    const items = await getFavoriteItems();
+
+    expect(findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { ...userScope, isFavorite: true },
+        orderBy: [{ updatedAt: "desc" }, { id: "asc" }],
+      }),
+    );
+    expect(items).toHaveLength(1);
+    expect(items[0]).toMatchObject({ id: "item_1", favoritedAt: updatedAt, tags: ["auth", "react"], type: { name: "snippet" } });
+    expect(items[0]).not.toHaveProperty("updatedAt");
+  });
+
+  it("returns an empty list when nothing is favorited", async () => {
+    findMany.mockResolvedValue([]);
+    await expect(getFavoriteItems()).resolves.toEqual([]);
   });
 });
 

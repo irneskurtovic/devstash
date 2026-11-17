@@ -10,6 +10,7 @@ import { itemFileUrl } from "@/lib/items";
 import { getPageCount, pageOffset } from "@/lib/pagination";
 import { contentPreview } from "@/lib/search";
 import type { CreateItemData, UpdateItemData } from "@/lib/validations/items";
+import type { FavoriteItem } from "@/types/favorites";
 import type { ItemDetail, ItemStats, ItemSummary, SidebarItemType } from "@/types/item";
 import type { PaginatedResult } from "@/types/pagination";
 import type { SearchItem } from "@/types/search";
@@ -87,6 +88,16 @@ export async function getItemsByType(typeName: string, page: number): Promise<Pa
 // One page of the user's items in one collection.
 export async function getItemsInCollection(collectionId: string, page: number): Promise<PaginatedResult<ItemSummary>> {
   return getItemPage({ ...userScope, collections: { some: { collectionId } } }, page);
+}
+
+// All of the user's favorite items, most recently favorited (updated) first.
+export async function getFavoriteItems(): Promise<FavoriteItem[]> {
+  const items = await prisma.item.findMany({
+    where: { ...userScope, isFavorite: true },
+    select: { ...itemSummarySelect, updatedAt: true },
+    orderBy: [{ updatedAt: "desc" }, { id: "asc" }],
+  });
+  return items.map(({ updatedAt, ...item }) => ({ ...toItemSummary(item), favoritedAt: updatedAt }));
 }
 
 // All of the user's items for the command palette, most recently used first, each with a short preview

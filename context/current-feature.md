@@ -1,12 +1,28 @@
-# Current Feature
+# Current Feature: Favorites Page
 
 ## Status
 
-Not Started
+In Progress
 
 ## Goals
 
+- Star icon button in the TopBar linking to `/favorites`
+- `/favorites` route, protected (proxy matcher + redirect to sign-in without a session)
+- Fetch all of the user's favorited items and collections
+- Compact list view (VS Code / terminal style, not cards)
+- Each row: type icon, title, type badge, date added
+- Separate Items and Collections sections, each with a count
+- Clicking an item opens the item drawer; clicking a collection navigates to `/collections/[id]`
+- Empty state when there are no favorites
+- Sorted by most recently favorited (`updatedAt` desc)
+
 ## Notes
+
+- UI style: monospace or semi-monospace font, minimal padding, high density, subtle hover states, no cards or heavy borders, clean lines only.
+- There is no `favoritedAt` field; `updatedAt` stands in for "favorited at", so any edit also moves a row up. No migration planned.
+- Toggling favorites isn't built yet (drawer/collection Favorite buttons only show state), so the page will show seeded favorites for now.
+- Data is still scoped to the demo user via `userScope`, consistent with the rest of the app.
+- Collections have no single type: use the most-used item type's icon/color (as the sidebar dot does), with a folder icon fallback for empty collections.
 
 ## History
 
