@@ -20,7 +20,7 @@ export function TopBar() {
           ⌘K
         </kbd>
       </div>
-      <NewItemDialog />
+      <NewItemDialog className="ml-auto" />
     </header>
   );
 }

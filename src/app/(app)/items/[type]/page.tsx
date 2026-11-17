@@ -4,10 +4,13 @@ import { notFound } from "next/navigation";
 import { connection } from "next/server";
 
 import { ItemCard } from "@/components/dashboard/ItemCard";
+import { NewItemDialog } from "@/components/items/NewItemDialog";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   SYSTEM_ITEM_TYPES,
+  isCreatableItemType,
   itemTypeLabel,
+  itemTypeSingularLabel,
   itemTypeSlug,
   systemItemTypeBySlug,
   type SystemItemType,
@@ -61,6 +64,15 @@ function TypeHeader({ itemType }: { itemType: SystemItemType }) {
         <Icon className={cn("size-5", textClass)} aria-hidden />
       </div>
       <h1 className="text-3xl font-bold tracking-tight">{itemTypeLabel(itemType.name)}</h1>
+      {isCreatableItemType(itemType.name) && (
+        <NewItemDialog
+          defaultType={itemType.name}
+          label={`Add ${itemTypeSingularLabel(itemType.name)}`}
+          variant="outline"
+          className="ml-auto"
+          iconClassName={textClass}
+        />
+      )}
     </header>
   );
 }

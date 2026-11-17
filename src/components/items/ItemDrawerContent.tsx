@@ -1,4 +1,6 @@
+import { CodeEditor } from "@/components/items/CodeEditor";
 import { Skeleton } from "@/components/ui/skeleton";
+import { usesCodeEditor } from "@/lib/constants/item-types";
 import type { ItemDetail } from "@/types/item";
 
 interface ItemDrawerContentProps {
@@ -6,7 +8,7 @@ interface ItemDrawerContentProps {
   error: string | null;
 }
 
-// The item's main payload: text content, link or file. Read-only until the editor lands.
+// The item's main payload: code (snippets, commands), text content, link or file.
 export function ItemDrawerContent({ detail, error }: ItemDrawerContentProps) {
   if (error) {
     return <p className="text-destructive">{error}</p>;
@@ -42,6 +44,15 @@ export function ItemDrawerContent({ detail, error }: ItemDrawerContentProps) {
   }
 
   if (!detail.content) return null;
+
+  if (usesCodeEditor(detail.type.name)) {
+    return (
+      <section className="space-y-2">
+        <h3 className="text-sm font-medium text-muted-foreground">Content</h3>
+        <CodeEditor value={detail.content} language={detail.language} readOnly ariaLabel="Content" />
+      </section>
+    );
+  }
 
   return (
     <section className="space-y-2">
