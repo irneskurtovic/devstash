@@ -2,13 +2,10 @@
 
 import { useCallback, useState } from "react";
 import Editor, { type BeforeMount, type OnMount } from "@monaco-editor/react";
-import { Copy } from "lucide-react";
-import { toast } from "sonner";
 
-import { Button } from "@/components/ui/button";
+import { EditorFrame } from "@/components/items/EditorFrame";
 import { Skeleton } from "@/components/ui/skeleton";
 import { toMonacoLanguage } from "@/lib/code-language";
-import { cn } from "@/lib/utils";
 
 const THEME_NAME = "devstash-dark";
 const MAX_HEIGHT = 400;
@@ -73,39 +70,16 @@ export function CodeEditor({ value, language, onChange, readOnly = false, ariaLa
     [minHeight],
   );
 
-  async function handleCopy() {
-    try {
-      await navigator.clipboard.writeText(value);
-      toast.success("Copied to clipboard");
-    } catch {
-      toast.error("Could not copy to clipboard");
-    }
-  }
-
   return (
-    <div
-      className={cn(
-        "overflow-hidden rounded-lg border bg-[#09090b]",
-        invalid && "border-destructive ring-3 ring-destructive/20",
-        className,
-      )}
+    <EditorFrame
+      start={<WindowDots />}
+      label={languageLabel}
+      labelClassName="lowercase"
+      copyValue={value}
+      copyLabel="Copy code"
+      invalid={invalid}
+      className={className}
     >
-      <div className="flex h-9 items-center justify-between border-b bg-[#18181b] px-3">
-        <WindowDots />
-        <div className="flex items-center gap-1">
-          <span className="font-mono text-xs text-muted-foreground lowercase">{languageLabel}</span>
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-xs"
-            onClick={handleCopy}
-            disabled={value.length === 0}
-            aria-label="Copy code"
-          >
-            <Copy />
-          </Button>
-        </div>
-      </div>
       <Editor
         height={height}
         value={value}
@@ -143,6 +117,6 @@ export function CodeEditor({ value, language, onChange, readOnly = false, ariaLa
           },
         }}
       />
-    </div>
+    </EditorFrame>
   );
 }

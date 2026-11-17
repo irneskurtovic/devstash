@@ -3,6 +3,7 @@
 import { auth, signOut } from "@/auth";
 import { changePassword, deleteAccount, type ChangePasswordResult } from "@/lib/account";
 import { changePasswordSchema } from "@/lib/validations/auth";
+import { firstIssueMessage } from "@/lib/validations/errors";
 
 export interface ChangePasswordState {
   success: boolean;
@@ -34,7 +35,7 @@ export async function changePasswordAction(
     confirmPassword: formData.get("confirmPassword"),
   });
   if (!parsed.success) {
-    return { success: false, data: null, error: parsed.error.issues[0]?.message ?? "Invalid input" };
+    return { success: false, data: null, error: firstIssueMessage(parsed.error) };
   }
 
   try {

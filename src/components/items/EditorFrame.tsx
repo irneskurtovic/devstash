@@ -1,0 +1,61 @@
+"use client";
+
+import type { ReactNode } from "react";
+import { Copy } from "lucide-react";
+
+import { Button } from "@/components/ui/button";
+import { copyToClipboard } from "@/lib/clipboard";
+import { cn } from "@/lib/utils";
+
+interface EditorFrameProps {
+  // Left side of the header, e.g. window dots or Write/Preview tabs.
+  start: ReactNode;
+  // Small label before the Copy button, e.g. the code language.
+  label: string;
+  labelClassName?: string;
+  copyValue: string;
+  copyLabel: string;
+  invalid?: boolean;
+  className?: string;
+  children: ReactNode;
+}
+
+// Window chrome shared by CodeEditor and MarkdownEditor: dark body, header bar with a label and Copy.
+export function EditorFrame({
+  start,
+  label,
+  labelClassName,
+  copyValue,
+  copyLabel,
+  invalid,
+  className,
+  children,
+}: EditorFrameProps) {
+  return (
+    <div
+      className={cn(
+        "overflow-hidden rounded-lg border bg-[#09090b]",
+        invalid && "border-destructive ring-3 ring-destructive/20",
+        className,
+      )}
+    >
+      <div className="flex h-9 items-center justify-between border-b bg-[#18181b] px-3">
+        {start}
+        <div className="flex items-center gap-1">
+          <span className={cn("font-mono text-xs text-muted-foreground", labelClassName)}>{label}</span>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-xs"
+            onClick={() => void copyToClipboard(copyValue)}
+            disabled={copyValue.length === 0}
+            aria-label={copyLabel}
+          >
+            <Copy />
+          </Button>
+        </div>
+      </div>
+      {children}
+    </div>
+  );
+}

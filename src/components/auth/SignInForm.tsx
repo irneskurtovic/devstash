@@ -16,6 +16,7 @@ import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
 import { useRateLimitToast } from "@/hooks/use-rate-limit-toast";
 import { signInSchema } from "@/lib/validations/auth";
+import { firstIssuePerField } from "@/lib/validations/errors";
 
 type FieldErrors = Partial<Record<"email" | "password", string>>;
 
@@ -63,14 +64,7 @@ export function SignInForm() {
       return;
     }
     event.preventDefault();
-    const errors: FieldErrors = {};
-    for (const issue of result.error.issues) {
-      const field = issue.path[0];
-      if ((field === "email" || field === "password") && !errors[field]) {
-        errors[field] = issue.message;
-      }
-    }
-    setFieldErrors(errors);
+    setFieldErrors(firstIssuePerField(result.error, ["email", "password"]));
   }
 
   const formError = (state.rateLimited ? null : state.error) ?? authErrorMessage(searchParams.get("error"));

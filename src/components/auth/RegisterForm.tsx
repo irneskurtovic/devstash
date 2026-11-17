@@ -12,6 +12,7 @@ import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle }
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { registerSchema, type RegisterInput } from "@/lib/validations/auth";
+import { firstIssuePerField } from "@/lib/validations/errors";
 
 type Field = keyof RegisterInput;
 type FieldErrors = Partial<Record<Field, string>>;
@@ -28,6 +29,8 @@ const FIELDS: { name: Field; label: string; type: string; autoComplete: string }
   { name: "password", label: "Password", type: "password", autoComplete: "new-password" },
   { name: "confirmPassword", label: "Confirm password", type: "password", autoComplete: "new-password" },
 ];
+
+const FIELD_NAMES = FIELDS.map(({ name }) => name);
 
 const EMPTY_VALUES: RegisterInput = { name: "", email: "", password: "", confirmPassword: "" };
 
@@ -51,12 +54,7 @@ export function RegisterForm() {
 
     const result = registerSchema.safeParse(values);
     if (!result.success) {
-      const errors: FieldErrors = {};
-      for (const issue of result.error.issues) {
-        const field = issue.path[0] as Field;
-        errors[field] ??= issue.message;
-      }
-      setFieldErrors(errors);
+      setFieldErrors(firstIssuePerField(result.error, FIELD_NAMES));
       return;
     }
     setFieldErrors({});
