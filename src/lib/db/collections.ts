@@ -5,6 +5,8 @@ import { cache } from "react";
 import { prisma } from "@/lib/prisma";
 import { userScope } from "@/lib/db/current-user";
 import { itemTypeSelect } from "@/lib/db/item-types";
+import { getCurrentItemOwnerId } from "@/lib/db/items";
+import type { CreateCollectionData } from "@/lib/validations/collections";
 import type { CollectionStats, CollectionSummary, SidebarCollections } from "@/types/collection";
 import type { ItemTypeSummary } from "@/types/item-type";
 
@@ -79,6 +81,20 @@ export async function getSidebarCollections(recentLimit: number): Promise<Sideba
     favorites: collections.filter((c) => c.isFavorite),
     recent: collections.filter((c) => !c.isFavorite).slice(0, recentLimit),
   };
+}
+
+// Creates an empty collection for the current user.
+export async function createCollection(data: CreateCollectionData): Promise<CollectionSummary> {
+  const userId = await getCurrentItemOwnerId();
+  const collection = await prisma.collection.create({
+    data: {
+      name: data.name,
+      description: data.description,
+      user: { connect: { id: userId } },
+    },
+    select: { id: true, name: true, description: true, isFavorite: true },
+  });
+  return { ...collection, itemCount: 0, types: [] };
 }
 
 export async function getCollectionStats(): Promise<CollectionStats> {
