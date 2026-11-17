@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { fetchItemDetail, getItemCopyText, parseItemDetail } from "@/lib/item-detail";
+import { fetchItemCopyText, fetchItemDetail, getItemCopyText, parseItemDetail } from "@/lib/item-detail";
 import type { ItemDetailJson } from "@/types/item";
 
 const json: ItemDetailJson = {
@@ -63,6 +63,17 @@ describe("getItemCopyText", () => {
     expect(getItemCopyText({ ...base, contentType: "FILE" })).toBe("https://files.example.com/a.pdf");
   });
 
+  it("resolves app file paths against the origin", () => {
+    const item = { ...base, contentType: "FILE" as const, fileUrl: "/api/items/item_1/download" };
+    expect(getItemCopyText(item, "http://localhost:3000")).toBe("http://localhost:3000/api/items/item_1/download");
+  });
+
+  it("leaves text content and links unchanged when an origin is given", () => {
+    const origin = "http://localhost:3000";
+    expect(getItemCopyText({ ...base, content: "npm run dev", contentType: "TEXT" }, origin)).toBe("npm run dev");
+    expect(getItemCopyText({ ...base, contentType: "URL" }, origin)).toBe("https://example.com");
+  });
+
   it("returns null when there is nothing to copy", () => {
     expect(getItemCopyText({ contentType: "TEXT", content: null, url: null, fileUrl: null })).toBeNull();
   });
@@ -96,5 +107,33 @@ describe("fetchItemDetail", () => {
   it("throws a fallback message for non-JSON responses", async () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response("oops", { status: 500 })));
     await expect(fetchItemDetail("item_1")).rejects.toThrow("Could not load this item.");
+  });
+});
+
+describe("fetchItemCopyText", () => {
+  const origin = "http://localhost:3000";
+
+  function stubItem(data: ItemDetailJson) {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(JSON.stringify({ success: true, data, error: null }))));
+  }
+
+  it("returns text content for TEXT items", async () => {
+    stubItem(json);
+    await expect(fetchItemCopyText("item_1", origin)).resolves.toBe("export function useAuth() {}");
+  });
+
+  it("returns the absolute download link for FILE items", async () => {
+    stubItem({ ...json, contentType: "FILE", content: null, fileUrl: "/api/items/item_1/download" });
+    await expect(fetchItemCopyText("item_1", origin)).resolves.toBe(`${origin}/api/items/item_1/download`);
+  });
+
+  it("returns null when the item has nothing to copy", async () => {
+    stubItem({ ...json, content: null });
+    await expect(fetchItemCopyText("item_1", origin)).resolves.toBeNull();
+  });
+
+  it("rejects when the item can't be loaded", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(JSON.stringify({ success: false, data: null, error: "Item not found" }), { status: 404 })));
+    await expect(fetchItemCopyText("missing", origin)).rejects.toThrow("Item not found");
   });
 });

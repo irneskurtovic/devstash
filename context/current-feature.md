@@ -1,12 +1,20 @@
-# Current Feature
+# Current Feature: Card Quick Copy
 
 ## Status
 
-Not Started
+In Progress
 
 ## Goals
 
+- Quick copy icon button on `ItemCard` (dashboard + `/items/[type]`) and `ImageCard`
+- Copies the same thing as the drawer's Copy: text content, the link URL, or the absolute file download link
+- Clicking copy does not open the drawer; toast on success/failure
+- Visible on hover/keyboard focus on pointer devices, always visible on touch devices
+
 ## Notes
+
+- `ItemSummary` doesn't include content, so the button fetches `GET /api/items/[id]` on click (no extra payload on list pages)
+- Fix: drawer Copy ran text content through `new URL()`, copying a mangled URL for snippets/notes; only file links are resolved against the origin now
 
 ## History
 

@@ -1,6 +1,7 @@
 import { Pin, Star } from "lucide-react";
 
 import { ItemDrawerTrigger } from "@/components/items/ItemDrawerTrigger";
+import { QuickCopyButton } from "@/components/items/QuickCopyButton";
 import { Card, CardContent } from "@/components/ui/card";
 import { itemFileUrl } from "@/lib/db/items";
 import { formatItemDate } from "@/lib/items";
@@ -31,9 +32,12 @@ export function ImageCard({ item }: ImageCardProps) {
           {item.isPinned && <Pin className="size-3.5 shrink-0 text-muted-foreground" aria-label="Pinned" />}
           {item.isFavorite && <Star className="size-3.5 shrink-0 fill-yellow-400 text-yellow-400" aria-label="Favorite" />}
         </h3>
-        <time dateTime={item.createdAt.toISOString()} className="shrink-0 text-xs text-muted-foreground">
-          {formatItemDate(item.createdAt)}
-        </time>
+        <div className="-my-1 flex shrink-0 items-center gap-1">
+          <time dateTime={item.createdAt.toISOString()} className="text-xs text-muted-foreground">
+            {formatItemDate(item.createdAt)}
+          </time>
+          <QuickCopyButton itemId={item.id} title={item.title} className="-mr-1.5" />
+        </div>
       </CardContent>
     </Card>
   );

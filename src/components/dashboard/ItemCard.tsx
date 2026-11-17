@@ -1,6 +1,7 @@
 import { Pin, Star } from "lucide-react";
 
 import { ItemDrawerTrigger } from "@/components/items/ItemDrawerTrigger";
+import { QuickCopyButton } from "@/components/items/QuickCopyButton";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { formatItemDate } from "@/lib/items";
@@ -38,7 +39,7 @@ export function ItemCard({ item }: ItemCardProps) {
           </div>
           {item.description && <p className="line-clamp-1 text-sm text-muted-foreground">{item.description}</p>}
           {item.tags.length > 0 && (
-            <div className="flex flex-wrap gap-1.5 pt-1">
+            <div className="flex flex-wrap gap-1.5 pt-1 pr-8">
               {item.tags.map((tag) => (
                 <Badge key={tag} variant="secondary">
                   {tag}
@@ -48,6 +49,7 @@ export function ItemCard({ item }: ItemCardProps) {
           )}
         </div>
       </CardContent>
+      <QuickCopyButton itemId={item.id} title={item.title} className="absolute right-2 bottom-2" />
     </Card>
   );
 }
