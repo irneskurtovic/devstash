@@ -55,10 +55,10 @@ export function NewItemForm({ defaultType, onCancel, onCreated }: NewItemFormPro
     setTypeName(next);
   }
 
-  // A file name is a sensible default title.
+  // A file name is a sensible default title. Reads the latest title, since the user may type during the upload.
   function handleUploaded(result: UploadResultData | null) {
     setUpload(result);
-    if (result && title.trim() === "") setTitle(result.fileName);
+    if (result) setTitle((current) => (current.trim() === "" ? result.fileName : current));
   }
 
   function handleSubmit(event: React.FormEvent<HTMLFormElement>) {

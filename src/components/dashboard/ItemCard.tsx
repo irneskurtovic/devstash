@@ -17,7 +17,7 @@ export function ItemCard({ item }: ItemCardProps) {
   const { icon: Icon, textClass, borderClass, bgClass } = getItemTypeStyle(type.icon);
 
   return (
-    <Card className={cn("relative border-l-3 transition-colors hover:bg-muted/50", borderClass)}>
+    <Card className={cn("relative isolate border-l-3 transition-colors hover:bg-muted/50", borderClass)}>
       <ItemDrawerTrigger item={item} />
       <CardContent className="flex gap-4">
         <div className={cn("flex size-10 shrink-0 items-center justify-center rounded-lg", bgClass)}>
