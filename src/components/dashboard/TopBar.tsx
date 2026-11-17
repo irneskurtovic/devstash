@@ -1,6 +1,10 @@
+import Link from "next/link";
+import { Star } from "lucide-react";
+
 import { NewCollectionDialog } from "@/components/collections/NewCollectionDialog";
 import { NewItemDialog } from "@/components/items/NewItemDialog";
 import { GlobalSearch } from "@/components/search/GlobalSearch";
+import { Button } from "@/components/ui/button";
 import { SidebarTrigger } from "@/components/ui/sidebar";
 
 export function TopBar() {
@@ -9,6 +13,14 @@ export function TopBar() {
       <SidebarTrigger className="-ml-1 md:hidden" />
       <GlobalSearch />
       <div className="ml-auto flex items-center gap-2">
+        <Button
+          variant="ghost"
+          size="icon"
+          render={<Link href="/favorites" aria-label="Favorites" title="Favorites" />}
+          nativeButton={false}
+        >
+          <Star />
+        </Button>
         <NewCollectionDialog />
         <NewItemDialog />
       </div>

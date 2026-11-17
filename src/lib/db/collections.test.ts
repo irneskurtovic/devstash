@@ -26,6 +26,7 @@ const {
   getCollection,
   getCollectionsPage,
   getCollectionOptions,
+  getFavoriteCollections,
   ownsCollections,
   updateCollection,
 } = await import("@/lib/db/collections");
@@ -93,6 +94,38 @@ describe("getAllCollections", () => {
       itemCount: 3,
       types: [snippet, note],
     });
+  });
+});
+
+describe("getFavoriteCollections", () => {
+  it("loads the current user's favorite collections, most recently updated first", async () => {
+    const updatedAt = new Date("2026-02-01T00:00:00Z");
+    findMany.mockResolvedValue([
+      {
+        id: "col_fav",
+        name: "Fav",
+        description: null,
+        isFavorite: true,
+        updatedAt,
+        items: [
+          { item: { lastUsedAt: null, itemType: note } },
+          { item: { lastUsedAt: null, itemType: snippet } },
+          { item: { lastUsedAt: null, itemType: note } },
+        ],
+      },
+    ]);
+
+    const collections = await getFavoriteCollections();
+
+    expect(findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { ...userScope, isFavorite: true },
+        orderBy: [{ updatedAt: "desc" }, { id: "asc" }],
+      }),
+    );
+    expect(collections).toEqual([
+      { id: "col_fav", name: "Fav", description: null, isFavorite: true, itemCount: 3, types: [note, snippet], favoritedAt: updatedAt },
+    ]);
   });
 });
 

@@ -18,6 +18,7 @@ import type {
   CollectionSummary,
   SidebarCollections,
 } from "@/types/collection";
+import type { FavoriteCollection } from "@/types/favorites";
 import type { ItemTypeSummary } from "@/types/item-type";
 import type { PaginatedResult } from "@/types/pagination";
 
@@ -135,6 +136,19 @@ export async function getRecentCollections(limit: number): Promise<CollectionSum
 // Every collection, most recently used first.
 export async function getAllCollections(): Promise<CollectionSummary[]> {
   return getCollectionsByActivity();
+}
+
+// All of the user's favorite collections, most recently favorited (updated) first.
+export async function getFavoriteCollections(): Promise<FavoriteCollection[]> {
+  const collections = await prisma.collection.findMany({
+    where: { ...userScope, isFavorite: true },
+    select: collectionSummarySelect,
+    orderBy: [{ updatedAt: "desc" }, { id: "asc" }],
+  });
+  return collections.map((collection) => ({
+    ...toCollectionSummary(collection),
+    favoritedAt: collection.updatedAt,
+  }));
 }
 
 // One of the user's collections (header fields only); null if missing or not owned.
