@@ -69,8 +69,22 @@ describe("createItemSchema", () => {
     expect(createItemSchema.safeParse({ ...base, typeName: "link", url: "https://example.com" }).success).toBe(true);
   });
 
-  it("rejects file, image and unknown types", () => {
-    for (const typeName of ["file", "image", "widget"]) {
+  it("requires an uploaded file key for file and image items", () => {
+    for (const typeName of ["file", "image"]) {
+      const missing = createItemSchema.safeParse({ ...base, typeName, fileKey: "  " });
+      expect(missing.success).toBe(false);
+      expect(missing.error?.issues[0]).toMatchObject({ path: ["fileKey"], message: "Upload a file first" });
+      const parsed = createItemSchema.parse({ ...base, typeName, fileKey: "users/u/k.png" });
+      expect(parsed.fileKey).toBe("users/u/k.png");
+    }
+  });
+
+  it("defaults fileKey to null for other types", () => {
+    expect(createItemSchema.parse(base).fileKey).toBeNull();
+  });
+
+  it("rejects unknown types", () => {
+    for (const typeName of ["video", "widget"]) {
       const result = createItemSchema.safeParse({ ...base, typeName });
       expect(result.success).toBe(false);
       expect(result.error?.issues[0]?.path).toEqual(["typeName"]);

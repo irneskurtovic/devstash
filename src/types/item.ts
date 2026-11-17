@@ -36,8 +36,11 @@ export interface ItemDetail extends ItemSummary {
   content: string | null;
   language: string | null;
   url: string | null;
+  // App URL that downloads the file (/api/items/<id>/download); the R2 key stays server-side.
   fileUrl: string | null;
   fileName: string | null;
+  // Bytes.
+  fileSize: number | null;
   updatedAt: Date;
   collections: ItemCollectionRef[];
 }

@@ -20,6 +20,7 @@ const json: ItemDetailJson = {
   url: null,
   fileUrl: null,
   fileName: null,
+  fileSize: null,
   collections: [{ id: "col_1", name: "React Patterns" }],
 };
 

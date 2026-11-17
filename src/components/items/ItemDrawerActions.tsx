@@ -1,6 +1,6 @@
 "use client";
 
-import { Copy, Pencil, Pin, Star } from "lucide-react";
+import { Copy, Download, Pencil, Pin, Star } from "lucide-react";
 import { toast } from "sonner";
 
 import { DeleteItemDialog } from "@/components/items/DeleteItemDialog";
@@ -19,11 +19,13 @@ interface ItemDrawerActionsProps {
 // Favorite and Pin only display state for now.
 export function ItemDrawerActions({ summary, detail, onEdit, onDeleted }: ItemDrawerActionsProps) {
   const copyText = detail ? getItemCopyText(detail) : null;
+  const downloadUrl = detail?.contentType === "FILE" ? detail.fileUrl : null;
 
   async function handleCopy() {
     if (!copyText) return;
     try {
-      await navigator.clipboard.writeText(copyText);
+      // File items copy their download link, which is a path on this site.
+      await navigator.clipboard.writeText(new URL(copyText, window.location.origin).href);
       toast.success("Copied to clipboard");
     } catch {
       toast.error("Could not copy to clipboard");
@@ -49,6 +51,12 @@ export function ItemDrawerActions({ summary, detail, onEdit, onDeleted }: ItemDr
         <Copy />
         Copy
       </Button>
+      {downloadUrl && (
+        <Button variant="ghost" size="sm" render={<a href={downloadUrl} download={detail?.fileName ?? true} />} nativeButton={false}>
+          <Download />
+          Download
+        </Button>
+      )}
       <div className="ml-auto flex items-center gap-1">
         <Button variant="ghost" size="sm" onClick={onEdit} disabled={!detail}>
           <Pencil />
