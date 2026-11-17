@@ -1,12 +1,26 @@
-# Current Feature
+# Current Feature: File List View
 
 ## Status
 
-Not Started
+In Progress
 
 ## Goals
 
+- `/items/files` displays file items as a single-column list of rows (like Google Drive/Dropbox) instead of grid cards
+- Each row shows a file icon chosen by extension, the file name, file size, upload date and a download button
+- Rows highlight on hover
+- Clicking a row opens the item drawer
+- The download button triggers a direct download without opening the drawer (stops propagation)
+- Responsive: row info stacks vertically on mobile
+
 ## Notes
+
+- Spec: `context/features/file-display-spec.md`
+- Other types keep their current views (`ItemCard` grid; `ImageCard` gallery for images)
+- Downloads go through the existing authenticated `/api/items/[id]/download` route (`itemFileUrl`)
+- Reuse the existing `ItemDrawerTrigger` pattern for opening the drawer; the download button must sit above it
+- File size and name come from `ItemSummary` (may need `fileName` / `fileSize` added to the summary select)
+- Loading skeleton should match the list layout
 
 ## History
 

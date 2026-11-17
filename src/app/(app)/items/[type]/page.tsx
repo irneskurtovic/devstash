@@ -1,9 +1,10 @@
-import { Suspense } from "react";
+import { Suspense, type ReactNode } from "react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 
 import { ItemCard } from "@/components/dashboard/ItemCard";
+import { FILE_ROW_COLUMNS, FileRow } from "@/components/items/FileRow";
 import { ImageCard } from "@/components/items/ImageCard";
 import { NewItemDialog } from "@/components/items/NewItemDialog";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -37,6 +38,16 @@ async function TypeItems({ typeName }: { typeName: string }) {
     return <p className="text-sm text-muted-foreground">No {itemTypeLabel(typeName).toLowerCase()} yet.</p>;
   }
 
+  if (isFileListType(typeName)) {
+    return (
+      <FileList>
+        {items.map((item) => (
+          <FileRow key={item.id} item={item} />
+        ))}
+      </FileList>
+    );
+  }
+
   if (isGalleryType(typeName)) {
     return (
       <div className={GALLERY_GRID}>
@@ -64,7 +75,43 @@ function isGalleryType(typeName: string) {
   return typeName === "image";
 }
 
+// File items render as a single-column list of rows, like a file manager.
+function isFileListType(typeName: string) {
+  return typeName === "file";
+}
+
+function FileList({ children }: { children: ReactNode }) {
+  return (
+    <div className="overflow-hidden rounded-xl border">
+      <div className="hidden items-center gap-3 border-b bg-muted/30 px-4 py-2 text-xs font-medium text-muted-foreground sm:flex">
+        <span className="w-9 shrink-0" aria-hidden />
+        <div className={`flex-1 ${FILE_ROW_COLUMNS}`}>
+          <span>Name</span>
+          <span>Size</span>
+          <span>Uploaded</span>
+        </div>
+        <span className="w-8 shrink-0" aria-hidden />
+      </div>
+      <ul className="divide-y">{children}</ul>
+    </div>
+  );
+}
+
 function ItemsSkeleton({ typeName }: { typeName?: string }) {
+  if (typeName && isFileListType(typeName)) {
+    return (
+      <FileList>
+        {Array.from({ length: 6 }, (_, i) => (
+          <li key={i} className="flex items-center gap-3 px-4 py-3">
+            <Skeleton className="size-9 shrink-0 rounded-lg" />
+            <Skeleton className="h-4 flex-1" />
+            <Skeleton className="size-8 shrink-0 rounded-lg" />
+          </li>
+        ))}
+      </FileList>
+    );
+  }
+
   if (typeName && isGalleryType(typeName)) {
     return (
       <div className={GALLERY_GRID}>
