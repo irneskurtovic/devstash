@@ -1,12 +1,24 @@
-# Current Feature
+# Current Feature: Collection Pages
 
 ## Status
 
-Not Started
+Complete
 
 ## Goals
 
+- **`/collections` page** (`src/app/(app)/collections/page.tsx`): header with a title and the collection count. All of the user's collections are shown as the existing `CollectionCard`s in a responsive grid, ordered by activity like Recent Collections. A matching skeleton shows while loading, and "No collections yet." shows when there are none.
+- **`/collections/[id]` page** (`src/app/(app)/collections/[id]/page.tsx`): header with the collection name, its description (when set), a favorite star and the item count. The collection's items are shown with the existing `ItemCard`s in the same grid as `/items/[type]` (1 / 2 / 3 columns), and clicking a card opens the item drawer. "No items in this collection yet." shows when it is empty. A missing or not-owned id returns 404. `generateMetadata` sets "<Collection> · DevStash".
+- **DB queries** in `src/lib/db/collections.ts`, scoped with `userScope` (still the demo user):
+  - `getAllCollections()`: every collection as a `CollectionSummary`, reusing the activity sort.
+  - `getCollectionWithItems(id)`: the collection plus its items as `ItemSummary[]`, reusing `itemSummarySelect` and the recency ordering. Returns `null` when the collection is not found.
+- **Links:** the sidebar's "View all collections" link already goes to `/collections`, and `CollectionCard` and the sidebar collection entries already go to `/collections/[id]`. Check that they work once the pages exist.
+- **Proxy:** add `/collections/:path*` to the matcher in `src/proxy.ts`.
+- **Tests:** unit tests for the new queries (Prisma mocked).
+
 ## Notes
+
+- Follow the `/items/[type]` pattern: read `params` inside `<Suspense>`, call `connection()` in the async data components, and use skeleton fallbacks.
+- Reuse the existing cards only. No collection edit/delete, no item list layouts per type (images and files in a collection use `ItemCard`), no sorting/filtering.
 
 ## History
 

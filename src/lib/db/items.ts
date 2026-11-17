@@ -65,6 +65,16 @@ export async function getItemsByType(typeName: string): Promise<ItemSummary[]> {
   return items.map(toItemSummary);
 }
 
+// The user's items in one collection, most recently used first.
+export async function getItemsInCollection(collectionId: string): Promise<ItemSummary[]> {
+  const items = await prisma.item.findMany({
+    where: { ...userScope, collections: { some: { collectionId } } },
+    select: itemSummarySelect,
+    orderBy: recencyOrder,
+  });
+  return items.map(toItemSummary);
+}
+
 const itemDetailSelect = {
   ...itemSummarySelect,
   contentType: true,

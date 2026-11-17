@@ -1,4 +1,4 @@
-import type { ItemCollectionRef } from "@/types/item";
+import type { ItemCollectionRef, ItemSummary } from "@/types/item";
 import type { ItemTypeSummary } from "@/types/item-type";
 
 export interface CollectionSummary {
@@ -20,6 +20,15 @@ export interface SidebarCollections {
   favorites: CollectionSummary[];
   // Most recently used non-favorite collections.
   recent: CollectionSummary[];
+}
+
+// A single collection's page: its header fields and items.
+export interface CollectionWithItems {
+  id: string;
+  name: string;
+  description: string | null;
+  isFavorite: boolean;
+  items: ItemSummary[];
 }
 
 // A collection as a choice in the item form's collection picker.
