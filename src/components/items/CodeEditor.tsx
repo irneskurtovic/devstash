@@ -1,13 +1,14 @@
 "use client";
 
 import { useCallback, useState } from "react";
-import Editor, { type BeforeMount, type OnMount } from "@monaco-editor/react";
+import Editor, { type OnMount } from "@monaco-editor/react";
 
 import { EditorFrame } from "@/components/items/EditorFrame";
+import { useEditorPreferences } from "@/components/settings/EditorPreferencesProvider";
 import { Skeleton } from "@/components/ui/skeleton";
 import { toMonacoLanguage } from "@/lib/code-language";
+import { defineEditorThemes, monacoThemeName } from "@/lib/editor-themes";
 
-const THEME_NAME = "devstash-dark";
 const MAX_HEIGHT = 400;
 const MIN_HEIGHT = { readOnly: 48, editable: 160 };
 
@@ -21,29 +22,6 @@ interface CodeEditorProps {
   invalid?: boolean;
   className?: string;
 }
-
-// Matches the app's dark palette (main #09090b, sidebar #18181b, borders #27272a).
-const defineTheme: BeforeMount = (monaco) => {
-  monaco.editor.defineTheme(THEME_NAME, {
-    base: "vs-dark",
-    inherit: true,
-    rules: [],
-    colors: {
-      "editor.background": "#09090b",
-      "editor.lineHighlightBackground": "#18181b",
-      "editor.lineHighlightBorder": "#00000000",
-      "editorLineNumber.foreground": "#52525b",
-      "editorLineNumber.activeForeground": "#a1a1aa",
-      "editorGutter.background": "#09090b",
-      "editorWidget.background": "#18181b",
-      "editorWidget.border": "#27272a",
-      "scrollbar.shadow": "#00000000",
-      "scrollbarSlider.background": "#3f3f4680",
-      "scrollbarSlider.hoverBackground": "#52525bb3",
-      "scrollbarSlider.activeBackground": "#71717acc",
-    },
-  });
-};
 
 function WindowDots() {
   return (
@@ -60,6 +38,7 @@ export function CodeEditor({ value, language, onChange, readOnly = false, ariaLa
   const minHeight = readOnly ? MIN_HEIGHT.readOnly : MIN_HEIGHT.editable;
   const [height, setHeight] = useState(minHeight);
   const languageLabel = language?.trim() || "text";
+  const preferences = useEditorPreferences();
 
   const handleMount: OnMount = useCallback(
     (editor) => {
@@ -84,8 +63,8 @@ export function CodeEditor({ value, language, onChange, readOnly = false, ariaLa
         height={height}
         value={value}
         language={toMonacoLanguage(language)}
-        theme={THEME_NAME}
-        beforeMount={defineTheme}
+        theme={monacoThemeName(preferences.theme)}
+        beforeMount={defineEditorThemes}
         onMount={handleMount}
         onChange={(next) => onChange?.(next ?? "")}
         loading={<Skeleton className="h-full w-full rounded-none" />}
@@ -93,10 +72,11 @@ export function CodeEditor({ value, language, onChange, readOnly = false, ariaLa
           readOnly,
           domReadOnly: readOnly,
           ariaLabel,
-          fontSize: 13,
-          lineHeight: 20,
+          fontSize: preferences.fontSize,
+          lineHeight: Math.round(preferences.fontSize * 1.5),
           fontFamily: "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace",
-          minimap: { enabled: false },
+          minimap: { enabled: preferences.minimap },
+          wordWrap: preferences.wordWrap ? "on" : "off",
           scrollBeyondLastLine: false,
           overviewRulerLanes: 0,
           hideCursorInOverviewRuler: true,
@@ -108,7 +88,8 @@ export function CodeEditor({ value, language, onChange, readOnly = false, ariaLa
           automaticLayout: true,
           fixedOverflowWidgets: true,
           contextmenu: !readOnly,
-          tabSize: 2,
+          tabSize: preferences.tabSize,
+          detectIndentation: false,
           scrollbar: {
             verticalScrollbarSize: 8,
             horizontalScrollbarSize: 8,
