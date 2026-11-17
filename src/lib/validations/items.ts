@@ -12,6 +12,7 @@ export const ITEM_FIELD_LIMITS = {
   url: 2_048,
   tags: 20,
   tagLength: 50,
+  collections: 100,
 } as const;
 
 const tooLong = (label: string, max: number) => `${label} must be at most ${max.toLocaleString("en-US")} characters`;
@@ -57,6 +58,12 @@ const itemFieldsSchema = z.object({
     )
     .transform((tags) => [...new Set(tags)])
     .pipe(z.array(z.string()).max(ITEM_FIELD_LIMITS.tags, `Use at most ${ITEM_FIELD_LIMITS.tags} tags`)),
+  // Ids of the user's collections the item belongs to; ownership is checked on the server.
+  collectionIds: z
+    .array(z.string().trim().min(1, "Invalid collection"))
+    .max(ITEM_FIELD_LIMITS.collections, `Choose at most ${ITEM_FIELD_LIMITS.collections} collections`)
+    .optional()
+    .transform((ids) => [...new Set(ids ?? [])]),
 });
 
 export const updateItemSchema = itemFieldsSchema;

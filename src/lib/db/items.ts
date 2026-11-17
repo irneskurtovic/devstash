@@ -142,6 +142,11 @@ function tagLinks(userId: string, names: string[]) {
   }));
 }
 
+// Join rows linking a new or edited item to collections (already checked to belong to its owner).
+function collectionLinks(collectionIds: string[]) {
+  return collectionIds.map((id) => ({ collection: { connect: { id } } }));
+}
+
 export interface UploadedFile {
   key: string;
   fileName: string;
@@ -173,23 +178,27 @@ export async function createItem(data: CreateItemData, file?: UploadedFile): Pro
       user: { connect: { id: userId } },
       itemType: { connect: { id: itemType.id } },
       tags: { create: tagLinks(userId, data.tags) },
+      collections: { create: collectionLinks(data.collectionIds) },
     },
     select: itemDetailSelect,
   });
   return toItemDetail(item);
 }
 
-// Updates one of the user's items and replaces its tags; null if missing or not owned.
-// Type-specific fields are only written when the item's type has them.
+// Updates one of the user's items and replaces its tags and collections; null if missing or not owned.
+// Type-specific fields are only written when the item's type has them. Collection links that stay
+// keep their `addedAt`.
 export async function updateItem(id: string, data: UpdateItemData): Promise<ItemDetail | null> {
   const existing = await prisma.item.findFirst({
     where: { ...userScope, id },
-    select: { userId: true, itemType: { select: { name: true } } },
+    select: { userId: true, itemType: { select: { name: true } }, collections: { select: { collectionId: true } } },
   });
   if (!existing) return null;
 
   const { userId } = existing;
   const fields = editableItemFields(existing.itemType.name);
+  const linked = new Set(existing.collections.map(({ collectionId }) => collectionId));
+  const added = data.collectionIds.filter((collectionId) => !linked.has(collectionId));
 
   const item = await prisma.item.update({
     where: { id },
@@ -200,6 +209,10 @@ export async function updateItem(id: string, data: UpdateItemData): Promise<Item
       ...(fields.language && { language: data.language }),
       ...(fields.url && { url: data.url }),
       tags: { deleteMany: {}, create: tagLinks(userId, data.tags) },
+      collections: {
+        deleteMany: { collectionId: { notIn: data.collectionIds } },
+        create: collectionLinks(added),
+      },
     },
     select: itemDetailSelect,
   });

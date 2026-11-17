@@ -5,6 +5,21 @@ import { ITEM_FIELD_LIMITS, createItemSchema, updateItemSchema } from "./items";
 const valid = { title: "useAuth hook", tags: ["react"] };
 
 describe("updateItemSchema", () => {
+  it("trims and dedupes collection ids, defaulting to none", () => {
+    expect(updateItemSchema.parse(valid).collectionIds).toEqual([]);
+    expect(updateItemSchema.parse({ ...valid, collectionIds: [" col_1 ", "col_2", "col_1"] }).collectionIds).toEqual([
+      "col_1",
+      "col_2",
+    ]);
+    expect(updateItemSchema.safeParse({ ...valid, collectionIds: ["  "] }).success).toBe(false);
+  });
+
+  it("limits the number of collections", () => {
+    const ids = Array.from({ length: ITEM_FIELD_LIMITS.collections + 1 }, (_, i) => `col_${i}`);
+    const result = updateItemSchema.safeParse({ ...valid, collectionIds: ids });
+    expect(result.error?.issues[0]).toMatchObject({ path: ["collectionIds"] });
+  });
+
   it("trims the title and requires it", () => {
     expect(updateItemSchema.parse({ ...valid, title: "  Hook  " }).title).toBe("Hook");
     const result = updateItemSchema.safeParse({ ...valid, title: "   " });
@@ -20,6 +35,7 @@ describe("updateItemSchema", () => {
       url: null,
       language: null,
       tags: ["react"],
+      collectionIds: [],
     });
     const blank = updateItemSchema.parse({ ...valid, description: "  ", content: " \n ", url: "", language: "" });
     expect(blank).toMatchObject({ description: null, content: null, url: null, language: null });

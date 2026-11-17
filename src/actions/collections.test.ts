@@ -1,17 +1,21 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { auth } from "@/auth";
-import { createCollection as createCollectionRecord } from "@/lib/db/collections";
+import {
+  createCollection as createCollectionRecord,
+  getCollectionOptions as getCollectionOptionsRecord,
+} from "@/lib/db/collections";
 import type { CollectionSummary } from "@/types/collection";
 
-import { createCollection } from "./collections";
+import { createCollection, getCollectionOptions } from "./collections";
 
 vi.mock("@/auth", () => ({ auth: vi.fn() }));
-vi.mock("@/lib/db/collections", () => ({ createCollection: vi.fn() }));
+vi.mock("@/lib/db/collections", () => ({ createCollection: vi.fn(), getCollectionOptions: vi.fn() }));
 
 // auth() is overloaded (also a middleware wrapper); tests only use the session form.
 const mockAuth = auth as unknown as ReturnType<typeof vi.fn<() => Promise<unknown>>>;
 const mockCreate = vi.mocked(createCollectionRecord);
+const mockOptions = vi.mocked(getCollectionOptionsRecord);
 const signedIn = () => mockAuth.mockResolvedValue({ user: { id: "user_1" }, expires: "" });
 
 const created: CollectionSummary = {
@@ -63,6 +67,35 @@ describe("createCollection action", () => {
       success: false,
       data: null,
       error: "Couldn't create the collection. Please try again.",
+    });
+  });
+});
+
+describe("getCollectionOptions action", () => {
+  it("rejects signed-out users without touching the database", async () => {
+    mockAuth.mockResolvedValue(null);
+    await expect(getCollectionOptions()).resolves.toEqual({
+      success: false,
+      data: null,
+      error: "You're not signed in.",
+    });
+    expect(mockOptions).not.toHaveBeenCalled();
+  });
+
+  it("returns the user's collections", async () => {
+    signedIn();
+    const options = [{ id: "col_1", name: "React Patterns" }];
+    mockOptions.mockResolvedValue(options);
+    await expect(getCollectionOptions()).resolves.toEqual({ success: true, data: options, error: null });
+  });
+
+  it("returns a friendly error when the database fails", async () => {
+    signedIn();
+    mockOptions.mockRejectedValue(new Error("db down"));
+    await expect(getCollectionOptions()).resolves.toEqual({
+      success: false,
+      data: null,
+      error: "Couldn't load your collections.",
     });
   });
 });

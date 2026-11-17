@@ -1,12 +1,30 @@
-# Current Feature
+# Current Feature: Add Items to Collections
 
 ## Status
 
-Not Started
+In Progress
 
 ## Goals
 
+- **Collections field:** a "Collections" multi-select in the shared item form, shown for every item type in both `NewItemForm` (New Item dialog) and `ItemEditForm` (drawer edit mode). An item can be in none, one or many collections.
+- **Picker (`CollectionPicker`, `src/components/collections/`):** a trigger button that opens a list of the user's collections (shadcn `DropdownMenu` with `DropdownMenuCheckboxItem`, already installed), sorted by name. Selected collections show as small removable badges under the trigger. Empty state "No collections yet" when the user has none. Keyboard accessible and linked to its label like the other fields.
+- **Options:** the user's collections (`id`, `name`) come from a server action `getCollectionOptions()` in `src/actions/collections.ts` (`auth()` first, `{ success, data, error }`), backed by a `getCollectionOptions()` query in `src/lib/db/collections.ts` scoped to the current owner (`userScope`, still the demo user). The picker loads them when the form opens and shows a loading state until then.
+- **Edit form:** starts with the item's current collections (`ItemDetail.collections`) selected.
+- **Validation:** `collectionIds` added to the item schemas in `src/lib/validations/items.ts`: an array of non-empty strings, deduped, optional (defaults to `[]`), with a sensible limit.
+- **Server actions:** `createItem` and `updateItem` accept `collectionIds`.
+- **DB queries:**
+  - `createItem` links the new item to the given collections through `ItemCollection`.
+  - `updateItem` replaces the item's collection links: removes ones no longer selected and adds new ones. Links that stay keep their original `addedAt`.
+  - Every collection id must belong to the item's owner. If any id is unknown or not owned, nothing is saved and the action returns a `collectionIds` field error ("One or more collections could not be found.").
+- **After save:** existing behavior (toast, close/update, `router.refresh()`). The drawer's read-only Collections section shows the updated list, and the dashboard's Recent Collections, collection item counts and sidebar collections reflect the change.
+- **Tests:** `collectionIds` in the item schemas; `getCollectionOptions` action and query; `createItem` / `updateItem` actions and queries with collections (linking, replacing, rejecting unowned ids), with `@/auth` and Prisma mocked.
+
 ## Notes
+
+- Out of scope: collection pages (`/collections`, `/collections/[id]`), creating a collection from inside the picker, editing/deleting collections, and adding to collections from the item cards or drawer view mode.
+- No migration needed: the `ItemCollection` join table (with `addedAt`) already exists.
+- Keep the ownership check on the server; never trust client-supplied collection ids.
+- Free plan limits (3 collections) are not enforced here.
 
 ## History
 

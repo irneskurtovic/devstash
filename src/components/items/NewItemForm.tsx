@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 
 import { createItem, type CreateItemFieldErrors } from "@/actions/items";
+import { ItemCollectionsField } from "@/components/collections/ItemCollectionsField";
 import { FileUpload } from "@/components/items/FileUpload";
 import { ItemFields, itemFieldId, type ItemFieldName, type ItemFieldValues } from "@/components/items/ItemFields";
 import { ItemFormField as Field } from "@/components/items/ItemFormField";
@@ -14,6 +15,7 @@ import { DialogFooter } from "@/components/ui/dialog";
 import { editableItemFields, type CreatableItemType } from "@/lib/constants/item-types";
 import { isUploadItemType } from "@/lib/file-uploads";
 import { parseTags } from "@/lib/tags";
+import type { CollectionOption } from "@/types/collection";
 import type { UploadResultData } from "@/types/upload";
 
 interface NewItemFormProps {
@@ -34,6 +36,7 @@ export function NewItemForm({ defaultType, onCancel, onCreated }: NewItemFormPro
   const [values, setValues] = useState<ItemFieldValues>(EMPTY_VALUES);
   const [upload, setUpload] = useState<UploadResultData | null>(null);
   const [uploading, setUploading] = useState(false);
+  const [collections, setCollections] = useState<CollectionOption[]>([]);
 
   const fields = editableItemFields(typeName);
   const uploadType = isUploadItemType(typeName) ? typeName : null;
@@ -73,6 +76,7 @@ export function NewItemForm({ defaultType, onCancel, onCreated }: NewItemFormPro
         language: fields.language ? values.language : null,
         url: fields.url ? values.url : null,
         fileKey: uploadType ? upload?.key : null,
+        collectionIds: collections.map(({ id }) => id),
       });
 
       if (!result.success) {
@@ -114,6 +118,14 @@ export function NewItemForm({ defaultType, onCancel, onCreated }: NewItemFormPro
         errors={errors}
         formId={formId}
         autoFocusTitle
+      />
+
+      <ItemCollectionsField
+        id={itemFieldId(formId, "collectionIds")}
+        value={collections}
+        onChange={setCollections}
+        error={errors.collectionIds}
+        disabled={isPending}
       />
 
       <DialogFooter>

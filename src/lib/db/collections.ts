@@ -7,7 +7,7 @@ import { userScope } from "@/lib/db/current-user";
 import { itemTypeSelect } from "@/lib/db/item-types";
 import { getCurrentItemOwnerId } from "@/lib/db/items";
 import type { CreateCollectionData } from "@/lib/validations/collections";
-import type { CollectionStats, CollectionSummary, SidebarCollections } from "@/types/collection";
+import type { CollectionOption, CollectionStats, CollectionSummary, SidebarCollections } from "@/types/collection";
 import type { ItemTypeSummary } from "@/types/item-type";
 
 interface CollectionItemRow {
@@ -95,6 +95,20 @@ export async function createCollection(data: CreateCollectionData): Promise<Coll
     select: { id: true, name: true, description: true, isFavorite: true },
   });
   return { ...collection, itemCount: 0, types: [] };
+}
+
+// The current user's collections for pickers, by name. Sorted here because Postgres orders
+// uppercase before lowercase.
+export async function getCollectionOptions(): Promise<CollectionOption[]> {
+  const collections = await prisma.collection.findMany({ where: userScope, select: { id: true, name: true } });
+  return collections.sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: "base" }));
+}
+
+// Whether every id is a collection owned by the given user.
+export async function ownsCollections(userId: string, collectionIds: string[]): Promise<boolean> {
+  if (collectionIds.length === 0) return true;
+  const count = await prisma.collection.count({ where: { userId, id: { in: collectionIds } } });
+  return count === collectionIds.length;
 }
 
 export async function getCollectionStats(): Promise<CollectionStats> {

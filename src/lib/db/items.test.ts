@@ -101,10 +101,15 @@ describe("updateItem", () => {
     language: "ts",
     url: "https://example.com",
     tags: ["react", "new-tag"],
+    collectionIds: ["col_1", "col_3"],
   };
 
-  function existing(typeName: string) {
-    findFirst.mockResolvedValue({ userId: "user_1", itemType: { name: typeName } });
+  function existing(typeName: string, collectionIds = ["col_1", "col_2"]) {
+    findFirst.mockResolvedValue({
+      userId: "user_1",
+      itemType: { name: typeName },
+      collections: collectionIds.map((collectionId) => ({ collectionId })),
+    });
     update.mockResolvedValue(row);
   }
 
@@ -130,6 +135,21 @@ describe("updateItem", () => {
         },
       })),
     );
+  });
+
+  it("removes deselected collections and links only new ones, keeping existing links", async () => {
+    existing("snippet");
+    await updateItem("item_1", data);
+    const { collections } = update.mock.calls[0][0].data;
+    expect(collections.deleteMany).toEqual({ collectionId: { notIn: ["col_1", "col_3"] } });
+    expect(collections.create).toEqual([{ collection: { connect: { id: "col_3" } } }]);
+  });
+
+  it("removes every collection link when none are selected", async () => {
+    existing("snippet");
+    await updateItem("item_1", { ...data, collectionIds: [] });
+    const { collections } = update.mock.calls[0][0].data;
+    expect(collections).toEqual({ deleteMany: { collectionId: { notIn: [] } }, create: [] });
   });
 
   it("writes content and language for snippets but not the URL", async () => {
@@ -237,6 +257,7 @@ describe("createItem", () => {
     url: "https://example.com",
     tags: ["auth", "react"],
     fileKey: null,
+    collectionIds: [] as string[],
   };
 
   function setup(contentType = "TEXT") {
@@ -274,6 +295,14 @@ describe("createItem", () => {
         },
       })),
     );
+  });
+
+  it("links the item to the chosen collections", async () => {
+    setup();
+    await createItem({ ...data, collectionIds: ["col_1", "col_2"] });
+    expect(create.mock.calls[0][0].data.collections).toEqual({
+      create: [{ collection: { connect: { id: "col_1" } } }, { collection: { connect: { id: "col_2" } } }],
+    });
   });
 
   it("stores only the fields the type has", async () => {

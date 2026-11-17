@@ -3,6 +3,7 @@
 import type { ZodError } from "zod";
 
 import { auth } from "@/auth";
+import { ownsCollections } from "@/lib/db/collections";
 import {
   createItem as createItemRecord,
   deleteItem as deleteItemRecord,
@@ -47,6 +48,13 @@ function invalid<T>(error: ZodError): ItemMutationResult<T> {
 }
 
 const UPLOAD_MISSING = "Upload not found. Please upload the file again.";
+const COLLECTIONS_MISSING = "One or more collections could not be found.";
+
+// Collection ids come from the client, so each must be one of the current user's collections.
+async function ownsAllCollections(collectionIds: string[]): Promise<boolean> {
+  if (collectionIds.length === 0) return true;
+  return ownsCollections(await getCurrentItemOwnerId(), collectionIds);
+}
 
 // Checks an uploaded R2 object belongs to the current user, was uploaded as this type and isn't
 // already used by another item. Size and name come from R2, not the client.
@@ -69,7 +77,11 @@ export async function createItem(data: CreateItemInput): Promise<CreateItemResul
   }
 
   try {
-    const { typeName, fileKey } = parsed.data;
+    const { typeName, fileKey, collectionIds } = parsed.data;
+    if (!(await ownsAllCollections(collectionIds))) {
+      return failure(COLLECTIONS_MISSING, { collectionIds: COLLECTIONS_MISSING });
+    }
+
     let file: UploadedFile | undefined;
     if (isUploadItemType(typeName) && fileKey) {
       const uploaded = await resolveUploadedFile(typeName, fileKey);
@@ -97,6 +109,10 @@ export async function updateItem(itemId: string, data: UpdateItemInput): Promise
   }
 
   try {
+    if (!(await ownsAllCollections(parsed.data.collectionIds))) {
+      return failure(COLLECTIONS_MISSING, { collectionIds: COLLECTIONS_MISSING });
+    }
+
     const item = await updateItemRecord(itemId, parsed.data);
     if (!item) return failure("Item not found.");
     return { success: true, data: item, error: null };
