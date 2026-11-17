@@ -1,12 +1,33 @@
-# Current Feature
+# Current Feature: File & Image Upload (Cloudflare R2)
 
 ## Status
 
-Not Started
+In Progress
 
 ## Goals
 
+- Upload API route that stores files/images in Cloudflare R2
+- Item DB functions stay in `src/lib/db/items.ts`
+- `FileUpload` component with drag-and-drop and an upload progress indicator
+- New item dialog uses `FileUpload` for the File and Image types (add them to the type picker)
+- Image preview for images, file info (name, size) for files
+- Deleting an item also deletes its file from R2
+- Download proxy API route (avoids CORS issues)
+- Download button in the item drawer for file/image items
+- Server-side validation of size, extension and MIME type (constraints below)
+
 ## Notes
+
+- Spec: `context/features/file-image-spec.md`
+- Constraints:
+  - Images: max 5 MB; `.png`, `.jpg`, `.jpeg`, `.gif`, `.webp`, `.svg`; `image/png`, `image/jpeg`, `image/gif`, `image/webp`, `image/svg+xml`
+  - Files: max 10 MB; `.pdf`, `.txt`, `.md`, `.json`, `.yaml`, `.yml`, `.xml`, `.csv`, `.toml`, `.ini`; `application/pdf`, `text/plain`, `text/markdown`, `application/json`, `application/x-yaml`, `text/yaml`, `application/xml`, `text/xml`, `text/csv`, `application/toml` (`.ini` uses `text/plain`)
+- Item fields already exist: `fileUrl`, `fileName`, `fileSize` (`contentType = FILE`); no migration expected
+- Files/Images are Pro types, but per the project overview all users get access during development (`ENFORCE_PLAN_LIMITS` pattern)
+- `CREATABLE_ITEM_TYPES` currently excludes file/image; the "Add <Type>" button on `/items/files` and `/items/images` is hidden via `isCreatableItemType`
+- Ownership: upload, download and delete must be scoped to the current user (currently the demo user via `userScope`); never trust client-supplied keys
+- New env vars needed for R2 (account id, access key, secret, bucket)
+- SVG uploads can carry scripts; serve downloads with safe headers (e.g. `Content-Disposition`, `X-Content-Type-Options: nosniff`)
 
 ## History
 

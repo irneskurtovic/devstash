@@ -15,7 +15,7 @@ const TYPE_ICONS = new Map<string, string>(SYSTEM_ITEM_TYPES.map((type) => [type
 // Segmented radio group of the creatable item types, each with its type icon and color.
 export function ItemTypePicker({ value, onChange, disabled }: ItemTypePickerProps) {
   return (
-    <div role="radiogroup" aria-label="Item type" className="grid grid-cols-5 gap-1.5">
+    <div role="radiogroup" aria-label="Item type" className="grid grid-cols-4 gap-1.5 sm:grid-cols-7">
       {CREATABLE_ITEM_TYPES.map((name) => {
         const { icon: Icon, textClass } = getItemTypeStyle(TYPE_ICONS.get(name));
         const selected = value === name;

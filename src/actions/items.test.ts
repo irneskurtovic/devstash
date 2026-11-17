@@ -1,19 +1,38 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { auth } from "@/auth";
-import { createItem as createItemRecord, deleteItem as deleteItemRecord, updateItem as updateItemRecord } from "@/lib/db/items";
+import {
+  createItem as createItemRecord,
+  deleteItem as deleteItemRecord,
+  getCurrentItemOwnerId,
+  updateItem as updateItemRecord,
+} from "@/lib/db/items";
+import { deleteFile, getFileInfo } from "@/lib/r2";
 import type { ItemDetail } from "@/types/item";
 
 import { createItem, deleteItem, updateItem } from "./items";
 
 vi.mock("@/auth", () => ({ auth: vi.fn() }));
-vi.mock("@/lib/db/items", () => ({ createItem: vi.fn(), updateItem: vi.fn(), deleteItem: vi.fn() }));
+vi.mock("@/lib/db/items", () => ({
+  createItem: vi.fn(),
+  updateItem: vi.fn(),
+  deleteItem: vi.fn(),
+  getCurrentItemOwnerId: vi.fn(),
+}));
+vi.mock("@/lib/r2", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/r2")>()),
+  getFileInfo: vi.fn(),
+  deleteFile: vi.fn(),
+}));
 
 // auth() is overloaded (also a middleware wrapper); tests only use the session form.
 const mockAuth = auth as unknown as ReturnType<typeof vi.fn<() => Promise<unknown>>>;
 const mockUpdate = vi.mocked(updateItemRecord);
 const mockDelete = vi.mocked(deleteItemRecord);
 const mockCreate = vi.mocked(createItemRecord);
+const mockOwnerId = vi.mocked(getCurrentItemOwnerId);
+const mockFileInfo = vi.mocked(getFileInfo);
+const mockDeleteFile = vi.mocked(deleteFile);
 const signedIn = () => mockAuth.mockResolvedValue({ user: { id: "user_1" }, expires: "" });
 
 const input = { title: " New title ", description: "", tags: ["react", "hooks"], content: "code", language: "ts", url: null };
@@ -95,16 +114,33 @@ describe("deleteItem action", () => {
 
   it("returns not found when the item is missing or not owned", async () => {
     signedIn();
-    mockDelete.mockResolvedValue(false);
+    mockDelete.mockResolvedValue(null);
     const result = await deleteItem("other_users_item");
     expect(result).toEqual({ success: false, data: null, error: "Item not found." });
   });
 
   it("returns the deleted id on success", async () => {
     signedIn();
-    mockDelete.mockResolvedValue(true);
+    mockDelete.mockResolvedValue({ fileKey: null });
     const result = await deleteItem("item_1");
     expect(mockDelete).toHaveBeenCalledWith("item_1");
+    expect(mockDeleteFile).not.toHaveBeenCalled();
+    expect(result).toEqual({ success: true, data: { id: "item_1" }, error: null });
+  });
+
+  it("deletes the item's file from R2", async () => {
+    signedIn();
+    mockDelete.mockResolvedValue({ fileKey: "users/user_1/key.pdf" });
+    const result = await deleteItem("item_1");
+    expect(mockDeleteFile).toHaveBeenCalledWith("users/user_1/key.pdf");
+    expect(result.success).toBe(true);
+  });
+
+  it("still succeeds when removing the file from R2 fails", async () => {
+    signedIn();
+    mockDelete.mockResolvedValue({ fileKey: "users/user_1/key.pdf" });
+    mockDeleteFile.mockRejectedValue(new Error("r2 down"));
+    const result = await deleteItem("item_1");
     expect(result).toEqual({ success: true, data: { id: "item_1" }, error: null });
   });
 
@@ -136,7 +172,7 @@ describe("createItem action", () => {
 
   it("rejects types that can't be created", async () => {
     signedIn();
-    const result = await createItem({ ...newItem, typeName: "file" as never });
+    const result = await createItem({ ...newItem, typeName: "video" as never });
     expect(result.success).toBe(false);
     expect(result.fieldErrors?.typeName).toBe("Choose an item type");
     expect(mockCreate).not.toHaveBeenCalled();
@@ -154,8 +190,56 @@ describe("createItem action", () => {
       content: "code",
       language: "ts",
       url: null,
-    });
+      fileKey: null,
+    }, undefined);
     expect(result).toEqual({ success: true, data: updated, error: null });
+  });
+
+  describe("file and image items", () => {
+    const key = "users/user_1/0b8a6c1e-3f2d-4a5b-9c7d-1e2f3a4b5c6d.pdf";
+    const fileItem = { ...newItem, typeName: "file" as const, content: null, language: null, fileKey: key };
+
+    it("requires an uploaded file", async () => {
+      signedIn();
+      const result = await createItem({ ...fileItem, fileKey: null });
+      expect(result.fieldErrors?.fileKey).toBe("Upload a file first");
+      expect(mockCreate).not.toHaveBeenCalled();
+    });
+
+    it("stores the size and name recorded in R2", async () => {
+      signedIn();
+      mockOwnerId.mockResolvedValue("user_1");
+      mockFileInfo.mockResolvedValue({ fileName: "spec.pdf", fileSize: 2048, contentType: "application/pdf", itemType: "file" });
+      mockCreate.mockResolvedValue(updated);
+      const result = await createItem(fileItem);
+      expect(mockFileInfo).toHaveBeenCalledWith(key);
+      expect(mockCreate).toHaveBeenCalledWith(expect.objectContaining({ typeName: "file", fileKey: key }), {
+        key,
+        fileName: "spec.pdf",
+        fileSize: 2048,
+      });
+      expect(result.success).toBe(true);
+    });
+
+    it("rejects a key from another user's prefix without reading R2", async () => {
+      signedIn();
+      mockOwnerId.mockResolvedValue("user_2");
+      const result = await createItem(fileItem);
+      expect(result).toMatchObject({ success: false, error: "Upload not found. Please upload the file again." });
+      expect(mockFileInfo).not.toHaveBeenCalled();
+      expect(mockCreate).not.toHaveBeenCalled();
+    });
+
+    it("rejects a missing upload or one uploaded as another type", async () => {
+      signedIn();
+      mockOwnerId.mockResolvedValue("user_1");
+      mockFileInfo.mockResolvedValue(null);
+      expect((await createItem(fileItem)).success).toBe(false);
+
+      mockFileInfo.mockResolvedValue({ fileName: "a.png", fileSize: 1, contentType: "image/png", itemType: "image" });
+      expect((await createItem(fileItem)).success).toBe(false);
+      expect(mockCreate).not.toHaveBeenCalled();
+    });
   });
 
   it("returns a friendly error when the database fails", async () => {

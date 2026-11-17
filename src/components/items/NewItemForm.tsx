@@ -6,6 +6,7 @@ import { toast } from "sonner";
 
 import { createItem, type CreateItemFieldErrors } from "@/actions/items";
 import { CodeEditor } from "@/components/items/CodeEditor";
+import { FileUpload } from "@/components/items/FileUpload";
 import { ItemFormField as Field } from "@/components/items/ItemFormField";
 import { ItemTypePicker } from "@/components/items/ItemTypePicker";
 import { MarkdownEditor } from "@/components/items/MarkdownEditor";
@@ -14,7 +15,9 @@ import { DialogFooter } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { editableItemFields, usesCodeEditor, type CreatableItemType } from "@/lib/constants/item-types";
+import { isUploadItemType } from "@/lib/file-uploads";
 import { parseTags } from "@/lib/tags";
+import type { UploadResultData } from "@/types/upload";
 
 interface NewItemFormProps {
   defaultType: CreatableItemType;
@@ -35,13 +38,28 @@ export function NewItemForm({ defaultType, onCancel, onCreated }: NewItemFormPro
   const [content, setContent] = useState("");
   const [language, setLanguage] = useState("");
   const [url, setUrl] = useState("");
+  const [upload, setUpload] = useState<UploadResultData | null>(null);
+  const [uploading, setUploading] = useState(false);
 
   const fields = editableItemFields(typeName);
   const codeEditor = usesCodeEditor(typeName);
+  const uploadType = isUploadItemType(typeName) ? typeName : null;
   const fieldId = (name: string) => `${formId}-${name}`;
   const errorProps = (name: keyof CreateItemFieldErrors) =>
     errors[name] ? { "aria-invalid": true, "aria-describedby": `${fieldId(name)}-error` } : {};
-  const canSubmit = title.trim() !== "" && (!fields.url || url.trim() !== "");
+  const canSubmit =
+    title.trim() !== "" && (!fields.url || url.trim() !== "") && (!uploadType || upload !== null) && !uploading;
+
+  function handleTypeChange(next: CreatableItemType) {
+    if (next !== typeName) setUpload(null);
+    setTypeName(next);
+  }
+
+  // A file name is a sensible default title.
+  function handleUploaded(result: UploadResultData | null) {
+    setUpload(result);
+    if (result && title.trim() === "") setTitle(result.fileName);
+  }
 
   function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -54,6 +72,7 @@ export function NewItemForm({ defaultType, onCancel, onCreated }: NewItemFormPro
         content: fields.content ? content : null,
         language: fields.language ? language : null,
         url: fields.url ? url : null,
+        fileKey: uploadType ? upload?.key : null,
       });
 
       if (!result.success) {
@@ -70,7 +89,23 @@ export function NewItemForm({ defaultType, onCancel, onCreated }: NewItemFormPro
 
   return (
     <form onSubmit={handleSubmit} className="space-y-5" noValidate>
-      <ItemTypePicker value={typeName} onChange={setTypeName} disabled={isPending} />
+      <ItemTypePicker value={typeName} onChange={handleTypeChange} disabled={isPending || uploading} />
+
+      {uploadType && (
+        <Field id={fieldId("fileKey")} label={uploadType === "image" ? "Image" : "File"} error={errors.fileKey}>
+          <FileUpload
+            key={uploadType}
+            id={fieldId("fileKey")}
+            typeName={uploadType}
+            value={upload}
+            onChange={handleUploaded}
+            onUploadingChange={setUploading}
+            disabled={isPending}
+            invalid={Boolean(errors.fileKey)}
+            describedBy={errors.fileKey ? `${fieldId("fileKey")}-error` : undefined}
+          />
+        </Field>
+      )}
 
       <Field id={fieldId("title")} label="Title" error={errors.title}>
         <Input

@@ -1,6 +1,9 @@
+import { FileText, ImageIcon } from "lucide-react";
+
 import { CodeEditor } from "@/components/items/CodeEditor";
 import { MarkdownEditor } from "@/components/items/MarkdownEditor";
 import { Skeleton } from "@/components/ui/skeleton";
+import { formatFileSize } from "@/lib/file-uploads";
 import { usesCodeEditor, usesMarkdownEditor } from "@/lib/constants/item-types";
 import type { ItemDetail } from "@/types/item";
 
@@ -36,10 +39,33 @@ export function ItemDrawerContent({ detail, error }: ItemDrawerContentProps) {
   }
 
   if (detail.contentType === "FILE" && detail.fileName) {
+    const isImage = detail.type.name === "image";
     return (
       <section className="space-y-2">
-        <h3 className="text-sm font-medium text-muted-foreground">File</h3>
-        <p className="break-all">{detail.fileName}</p>
+        <h3 className="text-sm font-medium text-muted-foreground">{isImage ? "Image" : "File"}</h3>
+        <div className="overflow-hidden rounded-lg border bg-muted/30">
+          {isImage && detail.fileUrl && (
+            // eslint-disable-next-line @next/next/no-img-element -- served by the authenticated download route
+            <img
+              src={`${detail.fileUrl}?inline=1`}
+              alt={detail.title}
+              className="max-h-96 w-full bg-black/20 object-contain"
+            />
+          )}
+          <div className="flex items-center gap-3 p-3">
+            {isImage ? (
+              <ImageIcon className="size-5 shrink-0 text-muted-foreground" aria-hidden />
+            ) : (
+              <FileText className="size-5 shrink-0 text-muted-foreground" aria-hidden />
+            )}
+            <div className="min-w-0">
+              <p className="break-all text-sm font-medium">{detail.fileName}</p>
+              {detail.fileSize !== null && (
+                <p className="text-xs text-muted-foreground">{formatFileSize(detail.fileSize)}</p>
+              )}
+            </div>
+          </div>
+        </div>
       </section>
     );
   }

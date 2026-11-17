@@ -70,6 +70,7 @@ const itemDetailSelect = {
   url: true,
   fileUrl: true,
   fileName: true,
+  fileSize: true,
   updatedAt: true,
   collections: {
     select: { collection: { select: { id: true, name: true } } },
@@ -79,9 +80,15 @@ const itemDetailSelect = {
 
 type ItemDetailRow = Prisma.ItemGetPayload<{ select: typeof itemDetailSelect }>;
 
-function toItemDetail({ itemType, tags, collections, ...item }: ItemDetailRow): ItemDetail {
+// Download URL for an item's file, served by GET /api/items/[id]/download.
+export function itemFileUrl(id: string): string {
+  return `/api/items/${encodeURIComponent(id)}/download`;
+}
+
+function toItemDetail({ itemType, tags, collections, fileUrl, ...item }: ItemDetailRow): ItemDetail {
   return {
     ...item,
+    fileUrl: fileUrl ? itemFileUrl(item.id) : null,
     type: itemType,
     tags: tags.map(({ tag }) => tag.name),
     collections: collections.map(({ collection }) => collection),
@@ -97,6 +104,29 @@ export async function getItemDetail(id: string): Promise<ItemDetail | null> {
   return item ? toItemDetail(item) : null;
 }
 
+// File/image items store their R2 object key in `fileUrl`; it is only read server-side.
+export interface ItemFileRef {
+  fileKey: string;
+  fileName: string;
+  typeName: string;
+}
+
+// The stored file of one of the user's file/image items; null if missing, not owned or not a file.
+export async function getItemFile(id: string): Promise<ItemFileRef | null> {
+  const item = await prisma.item.findFirst({
+    where: { ...userScope, id, contentType: "FILE" },
+    select: { fileUrl: true, fileName: true, itemType: { select: { name: true } } },
+  });
+  if (!item?.fileUrl) return null;
+  return { fileKey: item.fileUrl, fileName: item.fileName ?? "download", typeName: item.itemType.name };
+}
+
+// Id of the user whose items are being read and written (the demo user until data is scoped by session).
+export async function getCurrentItemOwnerId(): Promise<string> {
+  const user = await prisma.user.findUniqueOrThrow({ where: { email: DEMO_USER_EMAIL }, select: { id: true } });
+  return user.id;
+}
+
 // Tag links for an item owned by userId: existing tags are reused, missing ones created.
 function tagLinks(userId: string, names: string[]) {
   return names.map((name) => ({
@@ -109,10 +139,17 @@ function tagLinks(userId: string, names: string[]) {
   }));
 }
 
-// Creates an item of a system type for the current user. Only the type's own fields are stored.
-export async function createItem(data: CreateItemData): Promise<ItemDetail> {
-  const [user, itemType] = await Promise.all([
-    prisma.user.findUniqueOrThrow({ where: { email: DEMO_USER_EMAIL }, select: { id: true } }),
+export interface UploadedFile {
+  key: string;
+  fileName: string;
+  fileSize: number;
+}
+
+// Creates an item of a system type for the current user. Only the type's own fields are stored;
+// `file` (already uploaded to R2) is stored for file and image items.
+export async function createItem(data: CreateItemData, file?: UploadedFile): Promise<ItemDetail> {
+  const [userId, itemType] = await Promise.all([
+    getCurrentItemOwnerId(),
     prisma.itemType.findFirstOrThrow({
       where: { name: data.typeName, isSystem: true },
       select: { id: true, contentType: true },
@@ -128,9 +165,11 @@ export async function createItem(data: CreateItemData): Promise<ItemDetail> {
       content: fields.content ? data.content : null,
       language: fields.language ? data.language : null,
       url: fields.url ? data.url : null,
-      user: { connect: { id: user.id } },
+      ...(itemType.contentType === "FILE" &&
+        file && { fileUrl: file.key, fileName: file.fileName, fileSize: file.fileSize }),
+      user: { connect: { id: userId } },
       itemType: { connect: { id: itemType.id } },
-      tags: { create: tagLinks(user.id, data.tags) },
+      tags: { create: tagLinks(userId, data.tags) },
     },
     select: itemDetailSelect,
   });
@@ -165,10 +204,17 @@ export async function updateItem(id: string, data: UpdateItemData): Promise<Item
 }
 
 // Deletes the item only if the current user owns it; collection and tag links cascade.
-// Returns false when no matching item exists.
-export async function deleteItem(id: string): Promise<boolean> {
+// Returns null when no matching item exists, otherwise the R2 key of its file (if any) to clean up.
+export async function deleteItem(id: string): Promise<{ fileKey: string | null } | null> {
+  const item = await prisma.item.findFirst({
+    where: { ...userScope, id },
+    select: { contentType: true, fileUrl: true },
+  });
+  if (!item) return null;
+
   const { count } = await prisma.item.deleteMany({ where: { ...userScope, id } });
-  return count > 0;
+  if (count === 0) return null;
+  return { fileKey: item.contentType === "FILE" ? item.fileUrl : null };
 }
 
 export async function getItemStats(): Promise<ItemStats> {

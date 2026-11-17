@@ -55,9 +55,8 @@ describe("editableItemFields", () => {
 });
 
 describe("CREATABLE_ITEM_TYPES", () => {
-  it("is exactly the free system types, in canonical order", () => {
-    const freeTypes = SYSTEM_ITEM_TYPES.filter((type) => !type.proOnly).map((type) => type.name);
-    expect([...CREATABLE_ITEM_TYPES]).toEqual(freeTypes);
+  it("is every system type, in canonical order", () => {
+    expect([...CREATABLE_ITEM_TYPES]).toEqual(SYSTEM_ITEM_TYPES.map((type) => type.name));
   });
 });
 
@@ -82,9 +81,9 @@ describe("usesMarkdownEditor", () => {
 });
 
 describe("isCreatableItemType", () => {
-  it("accepts the creatable types and rejects file, image and unknown names", () => {
+  it("accepts the creatable types and rejects unknown names", () => {
     for (const name of CREATABLE_ITEM_TYPES) expect(isCreatableItemType(name)).toBe(true);
-    for (const name of ["file", "image", "widget", ""]) expect(isCreatableItemType(name)).toBe(false);
+    for (const name of ["widget", "files", ""]) expect(isCreatableItemType(name)).toBe(false);
   });
 });
 

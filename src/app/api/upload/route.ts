@@ -1,0 +1,60 @@
+import { NextResponse } from "next/server";
+
+import { auth } from "@/auth";
+import { getCurrentItemOwnerId } from "@/lib/db/items";
+import { UPLOAD_CONSTRAINTS, isUploadItemType, uploadContentType, validateUpload } from "@/lib/file-uploads";
+import { buildFileKey, putFile } from "@/lib/r2";
+import type { UploadResultData } from "@/types/upload";
+
+// Room for the multipart boundaries and the other form fields.
+const MULTIPART_OVERHEAD = 64 * 1024;
+
+function errorResponse(error: string, status: number) {
+  return NextResponse.json({ success: false, data: null, error }, { status });
+}
+
+// Stores a file or image in R2 under the current user's prefix. The returned key is then passed
+// to the createItem server action, which re-reads the object's size and name from R2.
+export async function POST(request: Request) {
+  const session = await auth();
+  if (!session?.user?.id) return errorResponse("Unauthorized", 401);
+
+  const declaredLength = Number(request.headers.get("content-length") ?? 0);
+  if (declaredLength > UPLOAD_CONSTRAINTS.file.maxBytes + MULTIPART_OVERHEAD) {
+    return errorResponse("File is too large.", 413);
+  }
+
+  let form: FormData;
+  try {
+    form = await request.formData();
+  } catch {
+    return errorResponse("Invalid upload.", 400);
+  }
+
+  const typeName = form.get("type");
+  const file = form.get("file");
+  if (typeof typeName !== "string" || !isUploadItemType(typeName)) {
+    return errorResponse("Choose a file or image item type.", 400);
+  }
+  if (!(file instanceof File)) return errorResponse("Choose a file to upload.", 400);
+
+  const validationError = validateUpload(typeName, file);
+  if (validationError) return errorResponse(validationError, 400);
+
+  try {
+    const userId = await getCurrentItemOwnerId();
+    const key = buildFileKey(userId, file.name);
+    await putFile({
+      key,
+      body: new Uint8Array(await file.arrayBuffer()),
+      contentType: uploadContentType(typeName, file.name) ?? "application/octet-stream",
+      fileName: file.name,
+      itemType: typeName,
+    });
+    const data: UploadResultData = { key, fileName: file.name, fileSize: file.size };
+    return NextResponse.json({ success: true, data, error: null }, { status: 201 });
+  } catch (error) {
+    console.error("Upload to R2 failed", error);
+    return errorResponse("Upload failed. Please try again.", 500);
+  }
+}

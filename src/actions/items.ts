@@ -6,8 +6,12 @@ import { auth } from "@/auth";
 import {
   createItem as createItemRecord,
   deleteItem as deleteItemRecord,
+  getCurrentItemOwnerId,
   updateItem as updateItemRecord,
+  type UploadedFile,
 } from "@/lib/db/items";
+import { isUploadItemType } from "@/lib/file-uploads";
+import { deleteFile, getFileInfo, isOwnedFileKey } from "@/lib/r2";
 import {
   createItemSchema,
   updateItemSchema,
@@ -43,6 +47,18 @@ function firstFieldErrors<T>(error: z.ZodError<T>): FieldErrors<T> {
   ) as FieldErrors<T>;
 }
 
+const UPLOAD_MISSING = "Upload not found. Please upload the file again.";
+
+// Checks an uploaded R2 object belongs to the current user and was uploaded as this type.
+// Size and name come from R2, not the client.
+async function resolveUploadedFile(typeName: string, key: string): Promise<UploadedFile | null> {
+  const userId = await getCurrentItemOwnerId();
+  if (!isOwnedFileKey(userId, key)) return null;
+  const info = await getFileInfo(key);
+  if (!info || info.itemType !== typeName) return null;
+  return { key, fileName: info.fileName, fileSize: info.fileSize };
+}
+
 export async function createItem(data: CreateItemInput): Promise<CreateItemResult> {
   const session = await auth();
   if (!session?.user?.id) return failure("You're not signed in.");
@@ -53,7 +69,15 @@ export async function createItem(data: CreateItemInput): Promise<CreateItemResul
   }
 
   try {
-    const item = await createItemRecord(parsed.data);
+    const { typeName, fileKey } = parsed.data;
+    let file: UploadedFile | undefined;
+    if (isUploadItemType(typeName) && fileKey) {
+      const uploaded = await resolveUploadedFile(typeName, fileKey);
+      if (!uploaded) return failure(UPLOAD_MISSING, { fileKey: UPLOAD_MISSING });
+      file = uploaded;
+    }
+
+    const item = await createItemRecord(parsed.data, file);
     return { success: true, data: item, error: null };
   } catch (error) {
     console.error("Creating item failed", error);
@@ -88,6 +112,15 @@ export interface DeleteItemResult {
   error: string | null;
 }
 
+// The item is already gone at this point, so a storage failure is logged rather than reported.
+async function removeStoredFile(key: string): Promise<void> {
+  try {
+    await deleteFile(key);
+  } catch (error) {
+    console.error("Deleting file from R2 failed", { key, error });
+  }
+}
+
 export async function deleteItem(itemId: string): Promise<DeleteItemResult> {
   const session = await auth();
   if (!session?.user?.id) return { success: false, data: null, error: "You're not signed in." };
@@ -99,6 +132,7 @@ export async function deleteItem(itemId: string): Promise<DeleteItemResult> {
   try {
     const deleted = await deleteItemRecord(itemId);
     if (!deleted) return { success: false, data: null, error: "Item not found." };
+    if (deleted.fileKey) await removeStoredFile(deleted.fileKey);
     return { success: true, data: { id: itemId }, error: null };
   } catch (error) {
     console.error("Deleting item failed", error);
