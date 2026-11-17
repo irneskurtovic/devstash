@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { connection } from "next/server";
 
 import { ItemCard } from "@/components/dashboard/ItemCard";
+import { ImageCard } from "@/components/items/ImageCard";
 import { NewItemDialog } from "@/components/items/NewItemDialog";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
@@ -36,8 +37,18 @@ async function TypeItems({ typeName }: { typeName: string }) {
     return <p className="text-sm text-muted-foreground">No {itemTypeLabel(typeName).toLowerCase()} yet.</p>;
   }
 
+  if (isGalleryType(typeName)) {
+    return (
+      <div className={GALLERY_GRID}>
+        {items.map((item) => (
+          <ImageCard key={item.id} item={item} />
+        ))}
+      </div>
+    );
+  }
+
   return (
-    <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+    <div className={LIST_GRID}>
       {items.map((item) => (
         <ItemCard key={item.id} item={item} />
       ))}
@@ -45,9 +56,30 @@ async function TypeItems({ typeName }: { typeName: string }) {
   );
 }
 
-function ItemsSkeleton() {
+const LIST_GRID = "grid gap-4 md:grid-cols-2 lg:grid-cols-3";
+const GALLERY_GRID = "grid gap-4 sm:grid-cols-2 lg:grid-cols-3";
+
+// Image items render as a thumbnail gallery instead of list cards.
+function isGalleryType(typeName: string) {
+  return typeName === "image";
+}
+
+function ItemsSkeleton({ typeName }: { typeName?: string }) {
+  if (typeName && isGalleryType(typeName)) {
+    return (
+      <div className={GALLERY_GRID}>
+        {Array.from({ length: 6 }, (_, i) => (
+          <div key={i} className="space-y-3 overflow-hidden rounded-xl ring-1 ring-foreground/10">
+            <Skeleton className="aspect-video rounded-none" />
+            <Skeleton className="mx-4 mb-4 h-5 w-2/3" />
+          </div>
+        ))}
+      </div>
+    );
+  }
+
   return (
-    <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+    <div className={LIST_GRID}>
       {Array.from({ length: 6 }, (_, i) => (
         <Skeleton key={i} className="h-24 rounded-xl" />
       ))}
@@ -84,7 +116,7 @@ async function TypeContent({ params }: { params: PageProps<"/items/[type]">["par
   return (
     <>
       <TypeHeader itemType={itemType} />
-      <Suspense fallback={<ItemsSkeleton />}>
+      <Suspense fallback={<ItemsSkeleton typeName={itemType.name} />}>
         <TypeItems typeName={itemType.name} />
       </Suspense>
     </>

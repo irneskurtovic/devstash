@@ -1,12 +1,25 @@
-# Current Feature
+# Current Feature: Image Gallery View
 
 ## Status
 
-Not Started
+Complete
 
 ## Goals
 
+- Image items are shown as image thumbnail cards instead of the regular `ItemCard`
+- `/items/images` shows an image grid/gallery with 3 columns
+- Thumbnails use a 16:9 aspect ratio (`aspect-video`) and `object-cover` (edges may crop)
+- Subtle hover zoom on the thumbnail: 5% scale (`scale-105`) with a 300ms transition
+- Clicking a thumbnail card still opens the item drawer
+
 ## Notes
+
+- Spec: `context/features/image-display-spec.md`
+- Thumbnails can load from the existing proxy route `GET /api/items/[id]/download?inline=1` (auth + ownership via `getItemFile`, private caching, sandboxed CSP); the R2 key must stay server-side
+- `ItemSummary` has no file info, so the card builds the URL from the item id (no select changes needed unless we want `fileName` for alt text)
+- `/items/[type]` grid is currently `md:grid-cols-2 lg:grid-cols-3` (and its skeleton); the image grid needs its own layout and skeleton
+- Card must keep the `ItemDrawerTrigger` overlay pattern so it stays a server component
+- Dashboard pinned/recent items: spec doesn't say; default to only changing the `/items/images` page unless decided otherwise
 
 ## History
 
