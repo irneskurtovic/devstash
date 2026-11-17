@@ -5,18 +5,30 @@ const findMany = vi.fn();
 const update = vi.fn();
 const deleteMany = vi.fn();
 const create = vi.fn();
+const count = vi.fn();
 const findUniqueOrThrow = vi.fn();
 const findFirstOrThrow = vi.fn();
 vi.mock("@/lib/prisma", () => ({
   prisma: {
-    item: { findFirst, findMany, update, deleteMany, create },
+    item: { findFirst, findMany, update, deleteMany, create, count },
     user: { findUniqueOrThrow },
     itemType: { findFirstOrThrow },
   },
 }));
 
-const { createItem, deleteItem, getItemDetail, getItemFile, getSearchItems, isFileKeyInUse, updateItem } = await import("@/lib/db/items");
+const {
+  createItem,
+  deleteItem,
+  getItemDetail,
+  getItemFile,
+  getItemsByType,
+  getItemsInCollection,
+  getSearchItems,
+  isFileKeyInUse,
+  updateItem,
+} = await import("@/lib/db/items");
 const { DEMO_USER_EMAIL, userScope } = await import("@/lib/db/current-user");
+const { ITEMS_PER_PAGE: PER_PAGE } = await import("@/lib/constants/pagination");
 
 const createdAt = new Date("2026-01-15T10:00:00.000Z");
 const updatedAt = new Date("2026-02-01T12:30:00.000Z");
@@ -48,8 +60,58 @@ beforeEach(() => {
   update.mockReset();
   deleteMany.mockReset();
   create.mockReset();
+  count.mockReset();
   findUniqueOrThrow.mockReset();
   findFirstOrThrow.mockReset();
+});
+
+describe("getItemsByType", () => {
+  const where = { ...userScope, itemType: { name: "snippet", isSystem: true } };
+
+  it("loads only the requested page with the total count", async () => {
+    count.mockResolvedValue(2 * PER_PAGE + 1);
+    findMany.mockResolvedValue([row]);
+
+    const result = await getItemsByType("snippet", 2);
+
+    expect(count).toHaveBeenCalledWith({ where });
+    expect(findMany).toHaveBeenCalledTimes(1);
+    expect(findMany).toHaveBeenCalledWith(expect.objectContaining({ where, skip: PER_PAGE, take: PER_PAGE }));
+    expect(result).toMatchObject({ total: 2 * PER_PAGE + 1, page: 2, pageCount: 3, items: [{ id: "item_1", tags: ["auth", "react"] }] });
+  });
+
+  it("clamps a page past the end to the last page", async () => {
+    count.mockResolvedValue(PER_PAGE + 1);
+    findMany.mockResolvedValueOnce([]).mockResolvedValueOnce([row]);
+
+    const result = await getItemsByType("snippet", 5);
+
+    expect(findMany).toHaveBeenNthCalledWith(1, expect.objectContaining({ skip: 4 * PER_PAGE, take: PER_PAGE }));
+    expect(findMany).toHaveBeenNthCalledWith(2, expect.objectContaining({ skip: PER_PAGE, take: PER_PAGE }));
+    expect(result).toMatchObject({ total: PER_PAGE + 1, page: 2, pageCount: 2, items: [{ id: "item_1" }] });
+  });
+
+  it("returns a single empty page when there are no items", async () => {
+    count.mockResolvedValue(0);
+    findMany.mockResolvedValue([]);
+
+    await expect(getItemsByType("snippet", 1)).resolves.toEqual({ items: [], total: 0, page: 1, pageCount: 1 });
+    expect(findMany).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("getItemsInCollection", () => {
+  it("pages through the current user's items in the collection", async () => {
+    count.mockResolvedValue(1);
+    findMany.mockResolvedValue([row]);
+    const where = { ...userScope, collections: { some: { collectionId: "col_1" } } };
+
+    const result = await getItemsInCollection("col_1", 1);
+
+    expect(count).toHaveBeenCalledWith({ where });
+    expect(findMany).toHaveBeenCalledWith(expect.objectContaining({ where, skip: 0, take: PER_PAGE }));
+    expect(result).toMatchObject({ total: 1, page: 1, pageCount: 1 });
+  });
 });
 
 describe("getItemDetail", () => {

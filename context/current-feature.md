@@ -1,12 +1,23 @@
-# Current Feature
+# Current Feature: Pagination
 
 ## Status
 
-Not Started
+Complete
 
 ## Goals
 
+- Paginate `/items/[type]` and `/collections/[id]` with numbered page links
+- Pagination controls at the bottom of the list: page numbers plus Previous / Next links
+- Previous / Next are disabled (greyed out) when there is no previous / next page
+- Constants: `ITEMS_PER_PAGE = 21`, `COLLECTIONS_PER_PAGE = 21`
+- Dashboard limits as constants: `DASHBOARD_COLLECTIONS_LIMIT = 6`, `DASHBOARD_RECENT_ITEMS_LIMIT = 10`
+- Only fetch the records the current page needs (`skip` / `take` plus a count), never the whole list
+
 ## Notes
+
+- Spec: `context/features/pagination-spec.md`
+- 21 per page fills the existing 3-column grids evenly (7 rows)
+- `/collections` is paginated too with `COLLECTIONS_PER_PAGE`: the activity sort runs in SQL (`$queryRaw` for one page of ids), the sidebar, dashboard and search still use the cached JS-sorted full list
 
 ## History
 

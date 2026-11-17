@@ -9,11 +9,13 @@ const itemFindMany = vi.fn();
 const updateMany = vi.fn();
 const deleteMany = vi.fn();
 const itemDeleteMany = vi.fn();
+const queryRaw = vi.fn();
 vi.mock("@/lib/prisma", () => ({
   prisma: {
     collection: { create, findMany, findFirst, count, updateMany, deleteMany },
     item: { findMany: itemFindMany, deleteMany: itemDeleteMany },
     user: { findUniqueOrThrow },
+    $queryRaw: queryRaw,
   },
 }));
 
@@ -21,12 +23,14 @@ const {
   createCollection,
   deleteCollection,
   getAllCollections,
+  getCollection,
+  getCollectionsPage,
   getCollectionOptions,
-  getCollectionWithItems,
   ownsCollections,
   updateCollection,
 } = await import("@/lib/db/collections");
 const { DEMO_USER_EMAIL, userScope } = await import("@/lib/db/current-user");
+const { COLLECTIONS_PER_PAGE: PER_PAGE } = await import("@/lib/constants/pagination");
 
 beforeEach(() => {
   create.mockReset();
@@ -38,6 +42,7 @@ beforeEach(() => {
   updateMany.mockReset();
   deleteMany.mockReset();
   itemDeleteMany.mockReset();
+  queryRaw.mockReset();
 });
 
 const snippet = { id: "system_snippet", name: "snippet", icon: "Code", color: "#3b82f6" };
@@ -91,39 +96,69 @@ describe("getAllCollections", () => {
   });
 });
 
-describe("getCollectionWithItems", () => {
-  it("returns the owned collection with its items", async () => {
-    findFirst.mockResolvedValue({ id: "col_1", name: "React Patterns", description: null, isFavorite: false });
-    itemFindMany.mockResolvedValue([
-      {
-        id: "item_1",
-        title: "useAuth",
-        description: null,
-        isFavorite: false,
-        isPinned: true,
-        createdAt: new Date("2026-01-15T10:00:00Z"),
-        lastUsedAt: null,
-        fileName: null,
-        fileSize: null,
-        itemType: snippet,
-        tags: [{ tag: { name: "react" } }],
-      },
-    ]);
+describe("getCollectionsPage", () => {
+  const summaryRow = (id: string) => ({
+    id,
+    name: id,
+    description: null,
+    isFavorite: false,
+    updatedAt: new Date("2026-01-01T00:00:00Z"),
+    items: [{ item: { lastUsedAt: null, itemType: snippet } }],
+  });
+  // Values interpolated into the raw query: [email, offset, limit].
+  const rawValues = (call: number) => queryRaw.mock.calls[call].slice(1);
 
-    const collection = await getCollectionWithItems("col_1");
+  it("loads one page of ids in activity order, then only those collections", async () => {
+    count.mockResolvedValue(PER_PAGE + 1);
+    queryRaw.mockResolvedValue([{ id: "col_b" }, { id: "col_a" }]);
+    findMany.mockResolvedValue([summaryRow("col_a"), summaryRow("col_b")]);
 
-    expect(findFirst).toHaveBeenCalledWith(expect.objectContaining({ where: { ...userScope, id: "col_1" } }));
-    expect(itemFindMany).toHaveBeenCalledWith(
-      expect.objectContaining({ where: { ...userScope, collections: { some: { collectionId: "col_1" } } } }),
+    const result = await getCollectionsPage(2);
+
+    expect(count).toHaveBeenCalledWith({ where: userScope });
+    expect(rawValues(0)).toEqual([DEMO_USER_EMAIL, PER_PAGE, PER_PAGE]);
+    expect(findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { ...userScope, id: { in: ["col_b", "col_a"] } } }),
     );
-    expect(collection).toMatchObject({ id: "col_1", name: "React Patterns", items: [{ id: "item_1", type: snippet, tags: ["react"] }] });
+    expect(result).toMatchObject({ total: PER_PAGE + 1, page: 2, pageCount: 2 });
+    expect(result.items.map((c) => c.id)).toEqual(["col_b", "col_a"]);
+    expect(result.items[0]).toMatchObject({ itemCount: 1, types: [snippet] });
   });
 
-  it("returns null without loading items when the collection is missing or not owned", async () => {
-    findFirst.mockResolvedValue(null);
+  it("clamps a page past the end to the last page", async () => {
+    count.mockResolvedValue(1);
+    queryRaw.mockResolvedValueOnce([]).mockResolvedValueOnce([{ id: "col_a" }]);
+    findMany.mockResolvedValue([summaryRow("col_a")]);
 
-    await expect(getCollectionWithItems("other_users_col")).resolves.toBeNull();
+    const result = await getCollectionsPage(4);
+
+    expect(rawValues(0)).toEqual([DEMO_USER_EMAIL, 3 * PER_PAGE, PER_PAGE]);
+    expect(rawValues(1)).toEqual([DEMO_USER_EMAIL, 0, PER_PAGE]);
+    expect(result).toMatchObject({ total: 1, page: 1, pageCount: 1 });
+  });
+
+  it("skips loading collections when there are none", async () => {
+    count.mockResolvedValue(0);
+    queryRaw.mockResolvedValue([]);
+
+    await expect(getCollectionsPage(1)).resolves.toEqual({ items: [], total: 0, page: 1, pageCount: 1 });
+    expect(findMany).not.toHaveBeenCalled();
+  });
+});
+
+describe("getCollection", () => {
+  it("looks up the collection among the current user's collections without loading items", async () => {
+    const collection = { id: "col_1", name: "React Patterns", description: null, isFavorite: false };
+    findFirst.mockResolvedValue(collection);
+
+    await expect(getCollection("col_1")).resolves.toEqual(collection);
+    expect(findFirst).toHaveBeenCalledWith(expect.objectContaining({ where: { ...userScope, id: "col_1" } }));
     expect(itemFindMany).not.toHaveBeenCalled();
+  });
+
+  it("returns null when the collection is missing or not owned", async () => {
+    findFirst.mockResolvedValue(null);
+    await expect(getCollection("other_users_col")).resolves.toBeNull();
   });
 });
 

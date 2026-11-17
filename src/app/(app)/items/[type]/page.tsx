@@ -5,9 +5,11 @@ import { connection } from "next/server";
 
 import { ItemTypeHeader } from "@/components/items/ItemTypeHeader";
 import { TypeItemList, TypeItemListSkeleton } from "@/components/items/TypeItemList";
+import { Pagination } from "@/components/shared/Pagination";
 import { Skeleton } from "@/components/ui/skeleton";
 import { SYSTEM_ITEM_TYPES, itemTypeLabel, itemTypeSlug, systemItemTypeBySlug } from "@/lib/constants/item-types";
 import { getItemsByType } from "@/lib/db/items";
+import { parsePageParam } from "@/lib/pagination";
 
 export function generateStaticParams() {
   return SYSTEM_ITEM_TYPES.map((type) => ({ type: itemTypeSlug(type.name) }));
@@ -18,17 +20,29 @@ export async function generateMetadata({ params }: PageProps<"/items/[type]">): 
   return { title: itemType ? `${itemTypeLabel(itemType.name)} · DevStash` : "Not found · DevStash" };
 }
 
-async function TypeItems({ typeName }: { typeName: string }) {
-  await connection();
-  const items = await getItemsByType(typeName);
+type ItemsPageProps = PageProps<"/items/[type]">;
 
-  if (items.length === 0) {
-    return <p className="text-sm text-muted-foreground">No {itemTypeLabel(typeName).toLowerCase()} yet.</p>;
-  }
-  return <TypeItemList typeName={typeName} items={items} />;
+interface TypeItemsProps {
+  typeName: string;
+  searchParams: ItemsPageProps["searchParams"];
 }
 
-async function TypeContent({ params }: { params: PageProps<"/items/[type]">["params"] }) {
+async function TypeItems({ typeName, searchParams }: TypeItemsProps) {
+  await connection();
+  const result = await getItemsByType(typeName, parsePageParam((await searchParams).page));
+
+  if (result.total === 0) {
+    return <p className="text-sm text-muted-foreground">No {itemTypeLabel(typeName).toLowerCase()} yet.</p>;
+  }
+  return (
+    <>
+      <TypeItemList typeName={typeName} items={result.items} />
+      <Pagination basePath={`/items/${itemTypeSlug(typeName)}`} page={result.page} pageCount={result.pageCount} />
+    </>
+  );
+}
+
+async function TypeContent({ params, searchParams }: Pick<ItemsPageProps, "params" | "searchParams">) {
   const itemType = systemItemTypeBySlug((await params).type);
   if (!itemType) notFound();
 
@@ -36,7 +50,7 @@ async function TypeContent({ params }: { params: PageProps<"/items/[type]">["par
     <>
       <ItemTypeHeader itemType={itemType} />
       <Suspense fallback={<TypeItemListSkeleton typeName={itemType.name} />}>
-        <TypeItems typeName={itemType.name} />
+        <TypeItems typeName={itemType.name} searchParams={searchParams} />
       </Suspense>
     </>
   );
@@ -51,12 +65,12 @@ function PageSkeleton() {
   );
 }
 
-// Params are read inside <Suspense> so navigations between types stay instant.
-export default function ItemsByTypePage({ params }: PageProps<"/items/[type]">) {
+// Params and search params are read inside <Suspense> so navigations between types and pages stay instant.
+export default function ItemsByTypePage({ params, searchParams }: ItemsPageProps) {
   return (
     <div className="mx-auto max-w-7xl space-y-8">
       <Suspense fallback={<PageSkeleton />}>
-        <TypeContent params={params} />
+        <TypeContent params={params} searchParams={searchParams} />
       </Suspense>
     </div>
   );

@@ -3,12 +3,16 @@ import type { Metadata } from "next";
 import { connection } from "next/server";
 
 import { CollectionGrid, CollectionGridSkeleton } from "@/components/collections/CollectionGrid";
+import { Pagination } from "@/components/shared/Pagination";
 import { Skeleton } from "@/components/ui/skeleton";
-import { getAllCollections } from "@/lib/db/collections";
+import { getCollectionsPage } from "@/lib/db/collections";
+import { parsePageParam } from "@/lib/pagination";
 
 export const metadata: Metadata = { title: "Collections · DevStash" };
 
 const SKELETON_COUNT = 6;
+
+type CollectionsPageProps = PageProps<"/collections">;
 
 function CollectionsHeader({ count }: { count?: string }) {
   return (
@@ -19,16 +23,20 @@ function CollectionsHeader({ count }: { count?: string }) {
   );
 }
 
-async function AllCollections() {
+async function AllCollections({ searchParams }: Pick<CollectionsPageProps, "searchParams">) {
   await connection();
-  const collections = await getAllCollections();
-  const count = `${collections.length} ${collections.length === 1 ? "collection" : "collections"}`;
+  const result = await getCollectionsPage(parsePageParam((await searchParams).page));
+  const { total } = result;
+  const count = `${total} ${total === 1 ? "collection" : "collections"}`;
 
   return (
     <>
       <CollectionsHeader count={count} />
-      {collections.length > 0 ? (
-        <CollectionGrid collections={collections} />
+      {total > 0 ? (
+        <>
+          <CollectionGrid collections={result.items} />
+          <Pagination basePath="/collections" page={result.page} pageCount={result.pageCount} />
+        </>
       ) : (
         <p className="text-sm text-muted-foreground">No collections yet.</p>
       )}
@@ -45,11 +53,12 @@ function CollectionsSkeleton() {
   );
 }
 
-export default function CollectionsPage() {
+// Search params are read inside <Suspense> so navigations between pages stay instant.
+export default function CollectionsPage({ searchParams }: CollectionsPageProps) {
   return (
     <div className="mx-auto max-w-7xl space-y-8">
       <Suspense fallback={<CollectionsSkeleton />}>
-        <AllCollections />
+        <AllCollections searchParams={searchParams} />
       </Suspense>
     </div>
   );

@@ -7,21 +7,28 @@ import { Star } from "lucide-react";
 import { CollectionActions } from "@/components/collections/CollectionActions";
 import { ItemCard } from "@/components/dashboard/ItemCard";
 import { TypeItemListSkeleton } from "@/components/items/TypeItemList";
+import { Pagination } from "@/components/shared/Pagination";
 import { Skeleton } from "@/components/ui/skeleton";
-import { getCollectionWithItems } from "@/lib/db/collections";
+import { getCollection } from "@/lib/db/collections";
+import { getItemsInCollection } from "@/lib/db/items";
+import { parsePageParam } from "@/lib/pagination";
 
-export async function generateMetadata({ params }: PageProps<"/collections/[id]">): Promise<Metadata> {
+type CollectionPageProps = PageProps<"/collections/[id]">;
+
+export async function generateMetadata({ params }: CollectionPageProps): Promise<Metadata> {
   await connection();
-  const collection = await getCollectionWithItems((await params).id);
+  const collection = await getCollection((await params).id);
   return { title: `${collection?.name ?? "Not found"} · DevStash` };
 }
 
-async function CollectionContent({ params }: { params: PageProps<"/collections/[id]">["params"] }) {
+async function CollectionContent({ params, searchParams }: Pick<CollectionPageProps, "params" | "searchParams">) {
   await connection();
-  const collection = await getCollectionWithItems((await params).id);
+  const [{ id }, { page }] = await Promise.all([params, searchParams]);
+  // Items are scoped to the user too, so they can load alongside the ownership check.
+  const [collection, result] = await Promise.all([getCollection(id), getItemsInCollection(id, parsePageParam(page))]);
   if (!collection) notFound();
 
-  const { items } = collection;
+  const { items, total } = result;
 
   return (
     <>
@@ -35,28 +42,26 @@ async function CollectionContent({ params }: { params: PageProps<"/collections/[
           </h1>
           {collection.description && <p className="text-muted-foreground">{collection.description}</p>}
           <p className="text-sm text-muted-foreground">
-            {items.length} {items.length === 1 ? "item" : "items"}
+            {total} {total === 1 ? "item" : "items"}
           </p>
         </div>
         <CollectionActions
-          collection={{
-            id: collection.id,
-            name: collection.name,
-            description: collection.description,
-            isFavorite: collection.isFavorite,
-          }}
+          collection={collection}
           variant="buttons"
           redirectOnDelete="/collections"
           className="-ml-2.5 shrink-0 sm:ml-0"
         />
       </header>
 
-      {items.length > 0 ? (
-        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-          {items.map((item) => (
-            <ItemCard key={item.id} item={item} />
-          ))}
-        </div>
+      {total > 0 ? (
+        <>
+          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+            {items.map((item) => (
+              <ItemCard key={item.id} item={item} />
+            ))}
+          </div>
+          <Pagination basePath={`/collections/${collection.id}`} page={result.page} pageCount={result.pageCount} />
+        </>
       ) : (
         <p className="text-sm text-muted-foreground">No items in this collection yet.</p>
       )}
@@ -73,12 +78,12 @@ function PageSkeleton() {
   );
 }
 
-// Params are read inside <Suspense> so navigations between collections stay instant.
-export default function CollectionPage({ params }: PageProps<"/collections/[id]">) {
+// Params and search params are read inside <Suspense> so navigations between collections and pages stay instant.
+export default function CollectionPage({ params, searchParams }: CollectionPageProps) {
   return (
     <div className="mx-auto max-w-7xl space-y-8">
       <Suspense fallback={<PageSkeleton />}>
-        <CollectionContent params={params} />
+        <CollectionContent params={params} searchParams={searchParams} />
       </Suspense>
     </div>
   );

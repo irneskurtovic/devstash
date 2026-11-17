@@ -7,12 +7,11 @@ import { DashboardSection } from "@/components/dashboard/DashboardSection";
 import { ItemCard } from "@/components/dashboard/ItemCard";
 import { StatsCards } from "@/components/dashboard/StatsCards";
 import { Skeleton } from "@/components/ui/skeleton";
+import { DASHBOARD_COLLECTIONS_LIMIT, DASHBOARD_RECENT_ITEMS_LIMIT } from "@/lib/constants/pagination";
 import { getCollectionStats, getRecentCollections } from "@/lib/db/collections";
 import { getItemStats, getPinnedItems, getRecentItems } from "@/lib/db/items";
 import type { ItemSummary } from "@/types/item";
 
-const RECENT_COLLECTIONS_LIMIT = 6;
-const RECENT_ITEMS_LIMIT = 10;
 const PINNED_ITEMS_LIMIT = 10;
 
 async function DashboardStats() {
@@ -41,7 +40,7 @@ function StatsSkeleton() {
 
 async function RecentCollections() {
   await connection();
-  const collections = await getRecentCollections(RECENT_COLLECTIONS_LIMIT);
+  const collections = await getRecentCollections(DASHBOARD_COLLECTIONS_LIMIT);
 
   if (collections.length === 0) {
     return <p className="text-sm text-muted-foreground">No collections yet.</p>;
@@ -63,7 +62,7 @@ function ItemList({ items }: { items: ItemSummary[] }) {
 // Pinned and recent items load together so the Pinned section can't pop in above already-rendered recent items.
 async function DashboardItems() {
   await connection();
-  const [pinnedItems, recentItems] = await Promise.all([getPinnedItems(PINNED_ITEMS_LIMIT), getRecentItems(RECENT_ITEMS_LIMIT)]);
+  const [pinnedItems, recentItems] = await Promise.all([getPinnedItems(PINNED_ITEMS_LIMIT), getRecentItems(DASHBOARD_RECENT_ITEMS_LIMIT)]);
 
   return (
     <>
@@ -109,7 +108,7 @@ export default function DashboardPage() {
       </Suspense>
 
       <DashboardSection title="Recent Collections" viewAllHref="/collections">
-        <Suspense fallback={<CollectionGridSkeleton count={RECENT_COLLECTIONS_LIMIT} />}>
+        <Suspense fallback={<CollectionGridSkeleton count={DASHBOARD_COLLECTIONS_LIMIT} />}>
           <RecentCollections />
         </Suspense>
       </DashboardSection>
