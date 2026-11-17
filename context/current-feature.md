@@ -1,12 +1,45 @@
-# Current Feature
+# Code Scan Quick Wins + Upload Rate Limit
 
 ## Status
 
-Not Started
+In Progress
+
+Branch: `fix/code-scan-quick-wins`
 
 ## Goals
 
+Low-risk fixes from the 2026-11-17 code scan, plus upload rate limiting.
+
+1. **Item field length limits:** add `.max()` to the shared item fields in `src/lib/validations/items.ts`. Suggested limits:
+   - title 200
+   - description 2,000
+   - content 100,000
+   - language 50
+   - url 2,048
+   - tags: at most 20, each at most 50 characters
+
+   Error messages show under the fields as usual. Update the validation tests.
+2. **Require `Content-Length` on upload:** `POST /api/upload` returns 411 "Invalid upload." when the header is missing or not a number, so the body is never buffered unchecked. Read the file into memory once rather than copying it twice.
+3. **Security headers:** add `headers()` in `next.config.ts` for all routes:
+   - `X-Frame-Options: DENY`
+   - `Referrer-Policy: strict-origin-when-cross-origin`
+   - `X-Content-Type-Options: nosniff`
+
+   Keep the stricter headers the download route already sets.
+4. **Upload filename length:** `validateUpload` (`src/lib/file-uploads.ts`) rejects names over 255 characters with a clear message, since R2 metadata is limited to about 2 KB. Add a test.
+5. **Reject reused file keys:** `resolveUploadedFile` (`src/actions/items.ts`) returns the "Upload not found" error when an existing item already uses the key. Otherwise deleting one item would delete the file the other item uses. No migration (`@unique` on `Item.fileUrl` can come later).
+6. **Shared helpers (no behavior change):**
+   - `errorResponse` moves to `src/lib/api-response.ts` and is used by the register, upload, item and download routes.
+   - `BCRYPT_ROUNDS` + `hashPassword()` move to `src/lib/password.ts` and are used by register, `account.ts` and `password-reset.ts`.
+   - A `sortBySystemTypeOrder()` helper in `src/lib/constants/item-types.ts` replaces the duplicated `SYSTEM_TYPE_ORDER` sorts in `src/lib/db/items.ts` and `src/lib/db/profile.ts`.
+7. **Move `itemFileUrl`** out of the server-only `src/lib/db/items.ts` into `src/lib/items.ts`, and update its imports (`ImageCard`, `FileRow`, the db module).
+8. **Upload rate limiting:** add an `upload` rule to `RULES` in `src/lib/rate-limit.ts` (suggested 20 per 10 min). It is keyed by user id and checked in `POST /api/upload` after `auth()` and before the body is read. Over the limit it returns 429 with `Retry-After` and `rateLimitMessage`; `FileUpload` already shows the API error message. Like the other limits, it fails open when Upstash is not configured.
+
 ## Notes
+
+- Out of scope (from the same scan): deleting abandoned uploads from R2, `X-Forwarded-For` trust, verifying email via POST, loading the editors with `next/dynamic`, SQL-side collection sorting, the shared item fields component, and splitting `items/[type]/page.tsx`.
+- Add or update unit tests for the changed utilities and actions: validation limits, `validateUpload` filename length, `resolveUploadedFile` key reuse via `createItem`, `sortBySystemTypeOrder`, and `hashPassword`.
+- Check in the browser that uploads, item create/edit and sign-in still work. Then run `npm test` and `npm run build`.
 
 ## History
 

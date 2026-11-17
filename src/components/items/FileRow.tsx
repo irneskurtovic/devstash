@@ -14,10 +14,9 @@ import {
 
 import { ItemDrawerTrigger } from "@/components/items/ItemDrawerTrigger";
 import { Button } from "@/components/ui/button";
-import { itemFileUrl } from "@/lib/db/items";
 import { fileKind, type FileKind } from "@/lib/file-kinds";
 import { formatFileSize } from "@/lib/file-uploads";
-import { formatItemDate } from "@/lib/items";
+import { formatItemDate, itemFileUrl } from "@/lib/items";
 import type { ItemSummary } from "@/types/item";
 
 const FILE_KIND_ICONS: Record<FileKind, LucideIcon> = {

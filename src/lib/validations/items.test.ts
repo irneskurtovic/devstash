@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { createItemSchema, updateItemSchema } from "./items";
+import { ITEM_FIELD_LIMITS, createItemSchema, updateItemSchema } from "./items";
 
 const valid = { title: "useAuth hook", tags: ["react"] };
 
@@ -56,6 +56,47 @@ describe("updateItemSchema", () => {
 
   it("accepts an empty tag list", () => {
     expect(updateItemSchema.parse({ ...valid, tags: [] }).tags).toEqual([]);
+  });
+
+  it("accepts fields at their length limits", () => {
+    const atLimit = {
+      title: "t".repeat(ITEM_FIELD_LIMITS.title),
+      description: "d".repeat(ITEM_FIELD_LIMITS.description),
+      content: "c".repeat(ITEM_FIELD_LIMITS.content),
+      language: "l".repeat(ITEM_FIELD_LIMITS.language),
+      url: `https://example.com/${"u".repeat(ITEM_FIELD_LIMITS.url - 20)}`,
+      tags: Array.from({ length: ITEM_FIELD_LIMITS.tags }, (_, i) => `${i}`.padEnd(ITEM_FIELD_LIMITS.tagLength, "x")),
+    };
+    expect(updateItemSchema.safeParse(atLimit).success).toBe(true);
+  });
+
+  it("rejects fields over their length limits with a per-field message", () => {
+    const cases = [
+      ["title", "t".repeat(ITEM_FIELD_LIMITS.title + 1), "Title must be at most 200 characters"],
+      ["description", "d".repeat(ITEM_FIELD_LIMITS.description + 1), "Description must be at most 2,000 characters"],
+      ["content", "c".repeat(ITEM_FIELD_LIMITS.content + 1), "Content must be at most 100,000 characters"],
+      ["language", "l".repeat(ITEM_FIELD_LIMITS.language + 1), "Language must be at most 50 characters"],
+      ["url", `https://example.com/${"u".repeat(ITEM_FIELD_LIMITS.url)}`, "URL must be at most 2,048 characters"],
+    ] as const;
+    for (const [field, value, message] of cases) {
+      const result = updateItemSchema.safeParse({ ...valid, [field]: value });
+      expect(result.success).toBe(false);
+      expect(result.error?.issues[0]).toMatchObject({ path: [field], message });
+    }
+  });
+
+  it("limits the number and length of tags", () => {
+    const longTag = updateItemSchema.safeParse({ ...valid, tags: ["x".repeat(ITEM_FIELD_LIMITS.tagLength + 1)] });
+    expect(longTag.error?.issues[0]).toMatchObject({ path: ["tags", 0], message: "Each tag must be at most 50 characters" });
+
+    const tooMany = Array.from({ length: ITEM_FIELD_LIMITS.tags + 1 }, (_, i) => `tag${i}`);
+    const result = updateItemSchema.safeParse({ ...valid, tags: tooMany });
+    expect(result.error?.issues[0]).toMatchObject({ path: ["tags"], message: "Use at most 20 tags" });
+  });
+
+  it("counts tags after removing duplicates", () => {
+    const repeated = Array.from({ length: ITEM_FIELD_LIMITS.tags + 5 }, () => "react");
+    expect(updateItemSchema.parse({ ...valid, tags: repeated }).tags).toEqual(["react"]);
   });
 });
 

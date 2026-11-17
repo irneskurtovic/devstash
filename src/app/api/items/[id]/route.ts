@@ -1,11 +1,8 @@
 import { NextResponse } from "next/server";
 
 import { auth } from "@/auth";
+import { errorResponse } from "@/lib/api-response";
 import { getItemDetail } from "@/lib/db/items";
-
-function errorResponse(error: string, status: number) {
-  return NextResponse.json({ success: false, data: null, error }, { status });
-}
 
 export async function GET(_request: Request, ctx: RouteContext<"/api/items/[id]">) {
   const session = await auth();

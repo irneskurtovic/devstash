@@ -482,7 +482,7 @@ flowchart LR
     UI --> SA
     RSC -->|Prisma| DB
     SA -->|Prisma| DB
-    SA -->|Presigned URLs| R2
+    SA -->|Upload / stream files| R2
     SA -.-> REDIS
     SA --> OAI
     SA --> STRIPE
@@ -500,14 +500,18 @@ sequenceDiagram
     participant R2 as Cloudflare R2
     participant DB as Neon (Prisma)
 
-    U->>A: Request upload (name, size, mime)
-    A->>A: Check auth + isPro + size limits
-    A-->>U: Presigned PUT URL
-    U->>R2: Upload file directly
-    U->>A: Confirm upload
-    A->>DB: Create Item (fileUrl, fileName, fileSize)
+    U->>A: POST /api/upload (file)
+    A->>A: Check auth + extension, MIME type, size limits
+    A->>R2: Store object (users/{userId}/{uuid}{ext})
+    A-->>U: { key, fileName, fileSize }
+    U->>A: createItem (fileKey + fields)
+    A->>A: Check key ownership
+    A->>R2: Re-read name, size, type
+    A->>DB: Create Item (fileUrl = key, fileName, fileSize)
     A-->>U: Item created ✅
 ```
+
+Downloads go through `GET /api/items/[id]/download`, which checks ownership and streams the object from R2 (no public bucket URLs).
 
 ---
 
@@ -521,7 +525,7 @@ sequenceDiagram
 | Database       | **Neon** (serverless PostgreSQL)                   | Separate dev & prod branches                             |
 | ORM            | **Prisma 7**                                       | Migrations only — see rules below                        |
 | Auth           | **Auth.js (NextAuth v5)**                          | Credentials (email/password) + GitHub OAuth              |
-| File Storage   | **Cloudflare R2**                                  | S3-compatible; presigned uploads                         |
+| File Storage   | **Cloudflare R2**                                  | S3-compatible; uploads and downloads via API routes      |
 | Caching        | **Redis** *(maybe)*                                | e.g. Upstash, for search/rate limits                     |
 | AI             | **OpenAI `gpt-5-nano`**                            | Tagging, summaries, explain code, prompt optimizer       |
 | Payments       | **Stripe**                                         | Subscriptions + webhooks                                 |
@@ -549,7 +553,9 @@ sequenceDiagram
 | `/api/auth/[...nextauth]`  | Auth.js handlers                                 |
 | `/api/auth/register`       | Email/password registration                      |
 | `/api/auth/verify-email`   | Consume an email verification link               |
-| `/api/upload`              | Presigned R2 upload URLs                         |
+| `/api/upload`              | Upload a file/image to R2 (returns its key)      |
+| `/api/items/[id]`          | Full item detail for the drawer                  |
+| `/api/items/[id]/download` | Stream an item's file from R2 (`?inline=1` for image previews) |
 | `/api/ai/*`                | AI endpoints (tags, summary, explain, optimize)  |
 | `/api/webhooks/stripe`     | Stripe webhook handler                           |
 
@@ -682,7 +688,7 @@ Cleanups and gaps found while reviewing the original notes:
 | 3 | "Recently used" had no backing field | Added `Item.lastUsedAt` |
 | 4 | Auth.js needs extra tables | Added `Account`, `Session`, `VerificationToken`; `password` on `User` for credentials |
 | 5 | Search strategy undefined | Start with Postgres `ILIKE`/full-text search; consider `tsvector` + GIN index later |
-| 6 | File size / type limits not defined | Decide max upload size (e.g. 10 MB files, 5 MB images) and allowed MIME types |
+| 6 | File size / type limits not defined | ✅ Resolved: images 5 MB (png, jpg, jpeg, gif, webp, svg), files 10 MB (pdf, txt, md, json, yaml, yml, xml, csv, toml, ini); see `src/lib/file-uploads.ts` |
 | 7 | Free limits on Pro downgrade | Decide what happens to items over the limit (read-only vs. locked) |
 | 8 | AI usage limits | Consider per-user rate limits even for Pro (cost control) |
 | 9 | Credentials + JWT vs DB sessions | Auth.js Credentials provider requires JWT session strategy |

@@ -1,10 +1,11 @@
 import "server-only";
 
 import type { Prisma } from "@/generated/prisma/client";
-import { SYSTEM_ITEM_TYPES, editableItemFields, itemTypeSlug } from "@/lib/constants/item-types";
+import { SYSTEM_ITEM_TYPES, editableItemFields, itemTypeSlug, sortBySystemTypeOrder } from "@/lib/constants/item-types";
 import { prisma } from "@/lib/prisma";
 import { DEMO_USER_EMAIL, userScope } from "@/lib/db/current-user";
 import { itemTypeSelect } from "@/lib/db/item-types";
+import { itemFileUrl } from "@/lib/items";
 import type { CreateItemData, UpdateItemData } from "@/lib/validations/items";
 import type { ItemDetail, ItemStats, ItemSummary, SidebarItemType } from "@/types/item";
 
@@ -80,11 +81,6 @@ const itemDetailSelect = {
 
 type ItemDetailRow = Prisma.ItemGetPayload<{ select: typeof itemDetailSelect }>;
 
-// Download URL for an item's file, served by GET /api/items/[id]/download.
-export function itemFileUrl(id: string): string {
-  return `/api/items/${encodeURIComponent(id)}/download`;
-}
-
 function toItemDetail({ itemType, tags, collections, fileUrl, ...item }: ItemDetailRow): ItemDetail {
   return {
     ...item,
@@ -119,6 +115,13 @@ export async function getItemFile(id: string): Promise<ItemFileRef | null> {
   });
   if (!item?.fileUrl) return null;
   return { fileKey: item.fileUrl, fileName: item.fileName ?? "download", typeName: item.itemType.name };
+}
+
+// Whether an item already stores this R2 key. Each upload backs exactly one item, since deleting
+// an item deletes its file.
+export async function isFileKeyInUse(key: string): Promise<boolean> {
+  const item = await prisma.item.findFirst({ where: { fileUrl: key }, select: { id: true } });
+  return item !== null;
 }
 
 // Id of the user whose items are being read and written (the demo user until data is scoped by session).
@@ -225,7 +228,6 @@ export async function getItemStats(): Promise<ItemStats> {
   return { total, favorites };
 }
 
-const SYSTEM_TYPE_ORDER: readonly string[] = SYSTEM_ITEM_TYPES.map((type) => type.name);
 const PRO_TYPE_NAMES: ReadonlySet<string> = new Set(
   SYSTEM_ITEM_TYPES.filter((type) => type.proOnly).map((type) => type.name),
 );
@@ -240,12 +242,10 @@ export async function getSidebarItemTypes(): Promise<SidebarItemType[]> {
     },
   });
 
-  return types
-    .sort((a, b) => SYSTEM_TYPE_ORDER.indexOf(a.name) - SYSTEM_TYPE_ORDER.indexOf(b.name))
-    .map(({ _count, ...type }) => ({
-      ...type,
-      slug: itemTypeSlug(type.name),
-      itemCount: _count.items,
-      proOnly: PRO_TYPE_NAMES.has(type.name),
-    }));
+  return sortBySystemTypeOrder(types).map(({ _count, ...type }) => ({
+    ...type,
+    slug: itemTypeSlug(type.name),
+    itemCount: _count.items,
+    proOnly: PRO_TYPE_NAMES.has(type.name),
+  }));
 }

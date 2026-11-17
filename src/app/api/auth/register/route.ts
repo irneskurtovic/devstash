@@ -1,25 +1,17 @@
-import bcrypt from "bcryptjs";
 import { NextResponse } from "next/server";
 
 import { Prisma } from "@/generated/prisma/client";
+import { errorResponse } from "@/lib/api-response";
+import { hashPassword } from "@/lib/password";
 import { prisma } from "@/lib/prisma";
 import { getClientIp, rateLimit, rateLimitMessage, retryAfterSeconds } from "@/lib/rate-limit";
 import { registerSchema } from "@/lib/validations/auth";
 import { EMAIL_VERIFICATION_ENABLED, sendVerification } from "@/lib/verification";
 
-const BCRYPT_ROUNDS = 12;
-
-function errorResponse(error: string, status: number) {
-  return NextResponse.json({ success: false, data: null, error }, { status });
-}
-
 export async function POST(request: Request) {
   const { success: allowed, reset } = await rateLimit("register", getClientIp(request.headers));
   if (!allowed) {
-    return NextResponse.json(
-      { success: false, data: null, error: rateLimitMessage(reset) },
-      { status: 429, headers: { "Retry-After": String(retryAfterSeconds(reset)) } },
-    );
+    return errorResponse(rateLimitMessage(reset), 429, { "Retry-After": String(retryAfterSeconds(reset)) });
   }
 
   let body: unknown;
@@ -44,7 +36,7 @@ export async function POST(request: Request) {
     }
 
     const user = await prisma.user.create({
-      data: { name, email, password: await bcrypt.hash(password, BCRYPT_ROUNDS) },
+      data: { name, email, password: await hashPassword(password) },
       select: { id: true, name: true, email: true },
     });
 

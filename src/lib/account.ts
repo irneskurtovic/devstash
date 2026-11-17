@@ -1,11 +1,8 @@
 import "server-only";
 
-import bcrypt from "bcryptjs";
-
+import { hashPassword, verifyPassword } from "@/lib/password";
 import { prisma } from "@/lib/prisma";
 import { PASSWORD_RESET_PREFIX } from "@/lib/tokens";
-
-const BCRYPT_ROUNDS = 12;
 
 export type ChangePasswordResult = "changed" | "incorrect" | "no-password";
 
@@ -17,10 +14,10 @@ export async function changePassword(
   const user = await prisma.user.findUnique({ where: { id: userId }, select: { email: true, password: true } });
   if (!user?.password) return "no-password";
 
-  const valid = await bcrypt.compare(currentPassword, user.password);
+  const valid = await verifyPassword(currentPassword, user.password);
   if (!valid) return "incorrect";
 
-  const password = await bcrypt.hash(newPassword, BCRYPT_ROUNDS);
+  const password = await hashPassword(newPassword);
   // Outstanding reset links were issued for the old password, so they're dropped too.
   await prisma.$transaction([
     prisma.user.update({ where: { id: userId }, data: { password } }),

@@ -1,11 +1,9 @@
 import "server-only";
 
-import { SYSTEM_ITEM_TYPES } from "@/lib/constants/item-types";
+import { sortBySystemTypeOrder } from "@/lib/constants/item-types";
 import { itemTypeSelect } from "@/lib/db/item-types";
 import { prisma } from "@/lib/prisma";
 import type { ProfileStats, ProfileUser } from "@/types/profile";
-
-const SYSTEM_TYPE_ORDER: readonly string[] = SYSTEM_ITEM_TYPES.map((type) => type.name);
 
 export async function getProfileUser(userId: string): Promise<ProfileUser | null> {
   const user = await prisma.user.findUnique({
@@ -31,8 +29,6 @@ export async function getProfileStats(userId: string): Promise<ProfileStats> {
   return {
     items,
     collections,
-    types: types
-      .sort((a, b) => SYSTEM_TYPE_ORDER.indexOf(a.name) - SYSTEM_TYPE_ORDER.indexOf(b.name))
-      .map(({ _count, ...type }) => ({ ...type, itemCount: _count.items })),
+    types: sortBySystemTypeOrder(types).map(({ _count, ...type }) => ({ ...type, itemCount: _count.items })),
   };
 }

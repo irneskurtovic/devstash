@@ -21,6 +21,7 @@ const RULES = {
   forgotPassword: { limit: 3, window: "1 h" },
   resetPassword: { limit: 5, window: "15 m" },
   resendVerification: { limit: 3, window: "15 m" },
+  upload: { limit: 20, window: "10 m" },
 } satisfies Record<string, RateLimitRule>;
 
 export type RateLimitName = keyof typeof RULES;
@@ -34,7 +35,7 @@ const redis =
     : null;
 
 if (!redis) {
-  console.warn("Upstash Redis is not configured; auth rate limiting is disabled.");
+  console.warn("Upstash Redis is not configured; rate limiting is disabled.");
 }
 
 const limiters = new Map<RateLimitName, Ratelimit>();

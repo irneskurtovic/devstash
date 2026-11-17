@@ -7,6 +7,7 @@ import {
   itemTypeLabel,
   itemTypeSingularLabel,
   itemTypeSlug,
+  sortBySystemTypeOrder,
   SYSTEM_ITEM_TYPES,
   systemItemTypeBySlug,
   usesCodeEditor,
@@ -91,5 +92,13 @@ describe("itemTypeSingularLabel", () => {
   it("capitalizes the type name", () => {
     expect(itemTypeSingularLabel("snippet")).toBe("Snippet");
     expect(itemTypeSingularLabel("link")).toBe("Link");
+  });
+});
+
+describe("sortBySystemTypeOrder", () => {
+  it("returns a copy in the canonical system type order", () => {
+    const types = [{ name: "image" }, { name: "note" }, { name: "snippet" }, { name: "link" }];
+    expect(sortBySystemTypeOrder(types).map((type) => type.name)).toEqual(["snippet", "note", "link", "image"]);
+    expect(types[0]?.name).toBe("image");
   });
 });

@@ -3,32 +3,60 @@ import { z } from "zod";
 import { CREATABLE_ITEM_TYPES } from "@/lib/constants/item-types";
 import { isUploadItemType } from "@/lib/file-uploads";
 
+// Upper bounds keep a single request from storing huge rows or creating thousands of tags.
+export const ITEM_FIELD_LIMITS = {
+  title: 200,
+  description: 2_000,
+  content: 100_000,
+  language: 50,
+  url: 2_048,
+  tags: 20,
+  tagLength: 50,
+} as const;
+
+const tooLong = (label: string, max: number) => `${label} must be at most ${max.toLocaleString("en-US")} characters`;
+
 // Empty or missing text becomes null so optional fields can be cleared.
-const optionalText = z
-  .string()
-  .trim()
-  .nullish()
-  .transform((value) => value || null);
+function optionalText(label: string, max: number) {
+  return z
+    .string()
+    .trim()
+    .max(max, tooLong(label, max))
+    .nullish()
+    .transform((value) => value || null);
+}
 
 // Content keeps its whitespace (code indentation); only an all-blank value is cleared.
 const optionalContent = z
   .string()
+  .max(ITEM_FIELD_LIMITS.content, tooLong("Content", ITEM_FIELD_LIMITS.content))
   .nullish()
   .transform((value) => (value && value.trim() ? value : null));
 
-const optionalUrl = optionalText.pipe(
+const optionalUrl = optionalText("URL", ITEM_FIELD_LIMITS.url).pipe(
   z.url({ protocol: /^https?$/, message: "Enter a valid http(s) URL" }).nullable(),
 );
 
 const itemFieldsSchema = z.object({
-  title: z.string().trim().min(1, "Title is required"),
-  description: optionalText,
+  title: z
+    .string()
+    .trim()
+    .min(1, "Title is required")
+    .max(ITEM_FIELD_LIMITS.title, tooLong("Title", ITEM_FIELD_LIMITS.title)),
+  description: optionalText("Description", ITEM_FIELD_LIMITS.description),
   content: optionalContent,
   url: optionalUrl,
-  language: optionalText,
+  language: optionalText("Language", ITEM_FIELD_LIMITS.language),
   tags: z
-    .array(z.string().trim().min(1, "Tags can't be empty"))
-    .transform((tags) => [...new Set(tags)]),
+    .array(
+      z
+        .string()
+        .trim()
+        .min(1, "Tags can't be empty")
+        .max(ITEM_FIELD_LIMITS.tagLength, tooLong("Each tag", ITEM_FIELD_LIMITS.tagLength)),
+    )
+    .transform((tags) => [...new Set(tags)])
+    .pipe(z.array(z.string()).max(ITEM_FIELD_LIMITS.tags, `Use at most ${ITEM_FIELD_LIMITS.tags} tags`)),
 });
 
 export const updateItemSchema = itemFieldsSchema;

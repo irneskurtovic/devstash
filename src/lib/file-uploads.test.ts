@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  MAX_FILE_NAME_BYTES,
   contentDisposition,
   fileExtension,
   formatFileSize,
@@ -80,6 +81,18 @@ describe("validateUpload", () => {
 
   it("rejects empty files", () => {
     expect(validateUpload("file", { ...pdf, size: 0 })).toBe("File is empty.");
+  });
+
+  it("limits the file name to 255 UTF-8 bytes", () => {
+    const longName = (length: number, char = "a") => `${char.repeat(length)}.pdf`;
+    expect(validateUpload("file", { ...pdf, name: longName(MAX_FILE_NAME_BYTES - 4) })).toBeNull();
+    expect(validateUpload("file", { ...pdf, name: longName(MAX_FILE_NAME_BYTES - 3) })).toMatch(
+      /^File name is too long/,
+    );
+    // 100 three-byte characters are only 104 UTF-16 units but 304 bytes.
+    expect(validateUpload("image", { name: longName(100, "画").replace(".pdf", ".png"), size: 10, type: "image/png" })).toMatch(
+      /^Image name is too long/,
+    );
   });
 });
 
