@@ -1,12 +1,31 @@
-# Current Feature
+# Current Feature: Editor Preferences Settings
 
 ## Status
 
-Not Started
+In Progress
 
 ## Goals
 
+- "Editor" preferences section on `/settings`
+- Font size dropdown
+- Tab size dropdown
+- Word wrap toggle (default: on)
+- Minimap toggle (default: off)
+- Theme dropdown: `vs-dark`, `monokai`, `github-dark` (default: `vs-dark`)
+- Preferences stored in a JSON column `editorPreferences` on the `User` model, added via a migration (`prisma migrate dev`, never `db push`)
+- Server action to update preferences (`auth()`, Zod-validated, `{ success, data, error }`)
+- `EditorPreferencesContext` provides preferences to client components
+- Monaco `CodeEditor` applies font size, tab size, word wrap, minimap and theme
+- Auto-save on change (no save button), success toast on save
+
 ## Notes
+
+- Spec: `context/features/editor-settings-spec.md`.
+- Spec doesn't give font size / tab size options or defaults; pick sensible ones (e.g. font 12–20, default 14; tab 2/4/8, default 2) and confirm.
+- `CodeEditor` currently uses a custom `devstash-dark` theme (matches the app palette); `vs-dark` is Monaco built-in, `monokai` and `github-dark` need custom `defineTheme` definitions. Decide whether `devstash-dark` stays as the look for `vs-dark` or is replaced.
+- Parse the JSON column with Zod on read and fall back to defaults for missing/invalid values (existing users have `null`).
+- Preferences belong to the signed-in user (`session.user.id`), like `/profile` and `/settings`.
+- `MarkdownEditor` is not Monaco; spec only requires applying settings to Monaco.
 
 ## History
 
