@@ -4,11 +4,8 @@ import { redirect } from "next/navigation";
 
 import { auth } from "@/auth";
 import { DashboardSection } from "@/components/dashboard/DashboardSection";
-import { ChangePasswordForm } from "@/components/profile/ChangePasswordForm";
-import { DeleteAccountDialog } from "@/components/profile/DeleteAccountDialog";
 import { ProfileInfo } from "@/components/profile/ProfileInfo";
 import { ProfileStatsSection } from "@/components/profile/ProfileStatsSection";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { getProfileStats, getProfileUser } from "@/lib/db/profile";
 
@@ -29,31 +26,6 @@ async function ProfileContent() {
 
       <DashboardSection title="Usage">
         <ProfileStatsSection stats={stats} />
-      </DashboardSection>
-
-      <DashboardSection title="Account">
-        <div className="space-y-4">
-          {user.hasPassword && (
-            <Card>
-              <CardHeader>
-                <CardTitle>Password</CardTitle>
-                <CardDescription>Change the password you use to sign in with your email.</CardDescription>
-              </CardHeader>
-              <CardContent>
-                <ChangePasswordForm />
-              </CardContent>
-            </Card>
-          )}
-          <Card className="ring-destructive/30">
-            <CardHeader>
-              <CardTitle className="text-destructive">Delete account</CardTitle>
-              <CardDescription>Permanently remove your account and everything in it.</CardDescription>
-            </CardHeader>
-            <CardContent>
-              <DeleteAccountDialog />
-            </CardContent>
-          </Card>
-        </div>
       </DashboardSection>
     </>
   );
