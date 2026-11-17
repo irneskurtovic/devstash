@@ -6,16 +6,26 @@ const count = vi.fn();
 const findFirst = vi.fn();
 const findUniqueOrThrow = vi.fn();
 const itemFindMany = vi.fn();
+const updateMany = vi.fn();
+const deleteMany = vi.fn();
+const itemDeleteMany = vi.fn();
 vi.mock("@/lib/prisma", () => ({
   prisma: {
-    collection: { create, findMany, findFirst, count },
-    item: { findMany: itemFindMany },
+    collection: { create, findMany, findFirst, count, updateMany, deleteMany },
+    item: { findMany: itemFindMany, deleteMany: itemDeleteMany },
     user: { findUniqueOrThrow },
   },
 }));
 
-const { createCollection, getAllCollections, getCollectionOptions, getCollectionWithItems, ownsCollections } =
-  await import("@/lib/db/collections");
+const {
+  createCollection,
+  deleteCollection,
+  getAllCollections,
+  getCollectionOptions,
+  getCollectionWithItems,
+  ownsCollections,
+  updateCollection,
+} = await import("@/lib/db/collections");
 const { DEMO_USER_EMAIL, userScope } = await import("@/lib/db/current-user");
 
 beforeEach(() => {
@@ -25,6 +35,9 @@ beforeEach(() => {
   findFirst.mockReset();
   findUniqueOrThrow.mockReset();
   itemFindMany.mockReset();
+  updateMany.mockReset();
+  deleteMany.mockReset();
+  itemDeleteMany.mockReset();
 });
 
 const snippet = { id: "system_snippet", name: "snippet", icon: "Code", color: "#3b82f6" };
@@ -170,5 +183,39 @@ describe("ownsCollections", () => {
   it("skips the query when there are no ids", async () => {
     await expect(ownsCollections("user_1", [])).resolves.toBe(true);
     expect(count).not.toHaveBeenCalled();
+  });
+});
+
+describe("updateCollection", () => {
+  it("updates the user's collection and returns its new fields", async () => {
+    updateMany.mockResolvedValue({ count: 1 });
+    await expect(updateCollection("col_1", { name: "Renamed", description: null })).resolves.toEqual({
+      id: "col_1",
+      name: "Renamed",
+      description: null,
+    });
+    expect(updateMany).toHaveBeenCalledWith({
+      where: { ...userScope, id: "col_1" },
+      data: { name: "Renamed", description: null },
+    });
+  });
+
+  it("returns null when the collection is missing or not owned", async () => {
+    updateMany.mockResolvedValue({ count: 0 });
+    await expect(updateCollection("other_col", { name: "X", description: null })).resolves.toBeNull();
+  });
+});
+
+describe("deleteCollection", () => {
+  it("deletes only the user's collection, never its items", async () => {
+    deleteMany.mockResolvedValue({ count: 1 });
+    await expect(deleteCollection("col_1")).resolves.toBe(true);
+    expect(deleteMany).toHaveBeenCalledWith({ where: { ...userScope, id: "col_1" } });
+    expect(itemDeleteMany).not.toHaveBeenCalled();
+  });
+
+  it("is false when the collection is missing or not owned", async () => {
+    deleteMany.mockResolvedValue({ count: 0 });
+    await expect(deleteCollection("other_col")).resolves.toBe(false);
   });
 });

@@ -1,12 +1,35 @@
-# Current Feature
+# Current Feature: Collection Actions (Edit, Delete, Favorite)
 
 ## Status
 
-Not Started
+In Progress
 
 ## Goals
 
+- **Collection page actions:** `/collections/[id]` header gets icon buttons for Favorite (star), Edit (pencil) and Delete (trash), matching the item drawer action bar style.
+- **Favorite (UI only):** the star button reflects `isFavorite` (yellow when active) but does nothing yet. No server action or DB change for favorites.
+- **Edit modal:** `EditCollectionDialog` (`src/components/collections/`, shadcn `Dialog`) with `EditCollectionForm` prefilled with the collection's Name and Description, remounted on each open. Reuses `ItemFormField` and the same rules as create (Name required, Save disabled while blank, errors under each field).
+  - Validation: `updateCollectionSchema` in `src/lib/validations/collections.ts` (same field rules and `COLLECTION_FIELD_LIMITS` as `createCollectionSchema`; share them rather than duplicate).
+  - Server action `updateCollection(id, data)` in `src/actions/collections.ts`: `auth()`, rejects empty ids, Zod parse, `{ success, data, error, fieldErrors }` via `firstIssueMessage` / `firstIssuePerField`, try/catch, "Collection not found." when missing/not owned.
+  - Query `updateCollection(id, data)` in `src/lib/db/collections.ts`, scoped with `userScope` (still the demo user); returns the updated collection or `null`.
+  - On success: "Collection updated" toast, dialog closes, `router.refresh()` (page header, cards, sidebar). Failure keeps the dialog open with field errors and an error toast.
+- **Delete with confirmation:** `DeleteCollectionDialog` (shadcn `AlertDialog`) naming the collection and saying its items are kept, only removed from this collection. Cancel closes; Delete shows "Deleting…" with both buttons disabled.
+  - Server action `deleteCollection(id)`: `auth()`, rejects empty ids, `{ success, data: { id }, error }` with "Collection not found." / "Couldn't delete the collection. Please try again.".
+  - Query `deleteCollection(id)`: `deleteMany` with `userScope` + id (ownership in one statement), returns whether a row was deleted. Only `ItemCollection` links cascade; **items are never deleted**.
+  - On success: "Collection deleted" toast; on the collection page redirect to `/collections`, elsewhere `router.refresh()`.
+- **Card actions menu:** `CollectionCard` (dashboard Recent Collections and `/collections`) gets a 3-dots (`MoreHorizontal`) button opening a shadcn `DropdownMenu` with Edit, Delete and Favorite (Favorite has no behavior yet). Edit/Delete open the same dialogs as the collection page.
+  - Clicking anywhere else on the card navigates to `/collections/[id]`. The menu button sits above the card link (stretched link / `z-` layering, like `QuickCopyButton` over `ItemDrawerTrigger`) so opening the menu never navigates; no nested interactive elements inside the `<Link>`.
+  - Card stays a server component; the menu + dialogs live in a small client component.
+- **Shared client wrapper:** one client component (e.g. `CollectionActions`) owns the edit/delete dialog state so the page buttons and the card menu reuse the same dialogs.
+- **Tests:** `updateCollectionSchema`, the `updateCollection` / `deleteCollection` actions (`@/auth` and the DB module mocked) and the queries (Prisma mocked), including that delete never touches items.
+
 ## Notes
+
+- Items must NOT be deleted when a collection is deleted. `ItemCollection` has `onDelete: Cascade` on the collection relation, so deleting the collection only removes the join rows; items stay and remain visible in their type lists and other collections.
+- Favorite toggling is out of scope; only render the button/menu entry (consider it disabled or a no-op, no toast promising behavior).
+- `CollectionCard` currently has no 3-dots icon and wraps the whole card in a `<Link>`; it needs restructuring so the menu button isn't nested in the link.
+- Data is still scoped to the demo user via `userScope`, consistent with other collection queries.
+- No migration expected.
 
 ## History
 

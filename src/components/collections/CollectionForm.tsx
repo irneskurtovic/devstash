@@ -4,27 +4,34 @@ import { useId, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 
-import { createCollection, type CreateCollectionFieldErrors } from "@/actions/collections";
+import { createCollection, updateCollection, type CollectionFieldErrors } from "@/actions/collections";
 import { ItemFormField as Field } from "@/components/items/ItemFormField";
 import { Button } from "@/components/ui/button";
 import { DialogFooter } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import type { CollectionMeta } from "@/types/collection";
 
-interface NewCollectionFormProps {
+interface CollectionFormProps {
+  // Edits this collection when given, otherwise creates a new one.
+  collection?: CollectionMeta;
   onCancel: () => void;
-  onCreated: () => void;
+  onSaved: () => void;
 }
 
 type FieldName = "name" | "description";
 
-// Create form for the New Collection dialog, saved through the createCollection server action.
-export function NewCollectionForm({ onCancel, onCreated }: NewCollectionFormProps) {
+// Name + description form for the New and Edit Collection dialogs.
+export function CollectionForm({ collection, onCancel, onSaved }: CollectionFormProps) {
   const router = useRouter();
   const formId = useId();
   const [isPending, startTransition] = useTransition();
-  const [errors, setErrors] = useState<CreateCollectionFieldErrors>({});
-  const [values, setValues] = useState<Record<FieldName, string>>({ name: "", description: "" });
+  const [errors, setErrors] = useState<CollectionFieldErrors>({});
+  const [values, setValues] = useState<Record<FieldName, string>>({
+    name: collection?.name ?? "",
+    description: collection?.description ?? "",
+  });
+  const isEdit = collection !== undefined;
 
   const fieldId = (name: FieldName) => `${formId}-${name}`;
   const inputProps = (name: FieldName) => ({
@@ -38,19 +45,21 @@ export function NewCollectionForm({ onCancel, onCreated }: NewCollectionFormProp
   function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     startTransition(async () => {
-      const result = await createCollection(values);
+      const result = isEdit ? await updateCollection(collection.id, values) : await createCollection(values);
 
       if (!result.success) {
         setErrors(result.fieldErrors ?? {});
-        toast.error(result.error ?? "Couldn't create the collection.");
+        toast.error(result.error ?? `Couldn't ${isEdit ? "update" : "create"} the collection.`);
         return;
       }
 
-      toast.success("Collection created");
-      onCreated();
+      toast.success(isEdit ? "Collection updated" : "Collection created");
+      onSaved();
       router.refresh();
     });
   }
+
+  const submitLabel = isEdit ? (isPending ? "Saving…" : "Save") : isPending ? "Creating…" : "Create collection";
 
   return (
     <form onSubmit={handleSubmit} className="space-y-5" noValidate>
@@ -67,7 +76,7 @@ export function NewCollectionForm({ onCancel, onCreated }: NewCollectionFormProp
           Cancel
         </Button>
         <Button type="submit" disabled={isPending || values.name.trim() === ""}>
-          {isPending ? "Creating…" : "Create collection"}
+          {submitLabel}
         </Button>
       </DialogFooter>
     </form>

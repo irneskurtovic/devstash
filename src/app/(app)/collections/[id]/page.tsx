@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { Star } from "lucide-react";
 
+import { CollectionActions } from "@/components/collections/CollectionActions";
 import { ItemCard } from "@/components/dashboard/ItemCard";
 import { TypeItemListSkeleton } from "@/components/items/TypeItemList";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -24,17 +25,30 @@ async function CollectionContent({ params }: { params: PageProps<"/collections/[
 
   return (
     <>
-      <header className="space-y-1">
-        <h1 className="flex items-center gap-2 text-3xl font-bold tracking-tight">
-          <span className="truncate">{collection.name}</span>
-          {collection.isFavorite && (
-            <Star className="size-5 shrink-0 fill-yellow-400 text-yellow-400" aria-label="Favorite" />
-          )}
-        </h1>
-        {collection.description && <p className="text-muted-foreground">{collection.description}</p>}
-        <p className="text-sm text-muted-foreground">
-          {items.length} {items.length === 1 ? "item" : "items"}
-        </p>
+      <header className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+        <div className="min-w-0 space-y-1">
+          <h1 className="flex items-center gap-2 text-3xl font-bold tracking-tight">
+            <span className="truncate">{collection.name}</span>
+            {collection.isFavorite && (
+              <Star className="size-5 shrink-0 fill-yellow-400 text-yellow-400" aria-label="Favorite" />
+            )}
+          </h1>
+          {collection.description && <p className="text-muted-foreground">{collection.description}</p>}
+          <p className="text-sm text-muted-foreground">
+            {items.length} {items.length === 1 ? "item" : "items"}
+          </p>
+        </div>
+        <CollectionActions
+          collection={{
+            id: collection.id,
+            name: collection.name,
+            description: collection.description,
+            isFavorite: collection.isFavorite,
+          }}
+          variant="buttons"
+          redirectOnDelete="/collections"
+          className="-ml-2.5 shrink-0 sm:ml-0"
+        />
       </header>
 
       {items.length > 0 ? (

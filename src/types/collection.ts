@@ -33,3 +33,10 @@ export interface CollectionWithItems {
 
 // A collection as a choice in the item form's collection picker.
 export type CollectionOption = ItemCollectionRef;
+
+// A collection's editable fields, returned after an update.
+export interface CollectionMeta {
+  id: string;
+  name: string;
+  description: string | null;
+}

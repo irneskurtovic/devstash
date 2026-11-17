@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { COLLECTION_FIELD_LIMITS, createCollectionSchema } from "./collections";
+import { COLLECTION_FIELD_LIMITS, createCollectionSchema, updateCollectionSchema } from "./collections";
 
 describe("createCollectionSchema", () => {
   it("trims the name and requires it", () => {
@@ -30,5 +30,18 @@ describe("createCollectionSchema", () => {
     });
 
     expect(createCollectionSchema.safeParse({ name: "a".repeat(COLLECTION_FIELD_LIMITS.name) }).success).toBe(true);
+  });
+});
+
+describe("updateCollectionSchema", () => {
+  it("applies the same rules as creating", () => {
+    expect(updateCollectionSchema.parse({ name: " Renamed ", description: "  " })).toEqual({
+      name: "Renamed",
+      description: null,
+    });
+    expect(updateCollectionSchema.safeParse({ name: "" }).error?.issues[0]?.message).toBe("Name is required");
+    expect(
+      updateCollectionSchema.safeParse({ name: "a".repeat(COLLECTION_FIELD_LIMITS.name + 1) }).success,
+    ).toBe(false);
   });
 });
