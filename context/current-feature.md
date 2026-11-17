@@ -1,12 +1,53 @@
-# Current Feature
+# Current Feature: Collection Create
 
 ## Status
 
-Not Started
+In Progress
 
 ## Goals
 
+- **Top bar button:** add a "New Collection" button to `TopBar` (`src/components/dashboard/TopBar.tsx`) next to "New Item". It opens `NewCollectionDialog` (`src/components/collections/`, shadcn `Dialog`), following the `NewItemDialog` pattern. The form is remounted on each open so it always starts empty.
+- **Form (`NewCollectionForm`):**
+  - Name (required). Create stays disabled while the name is blank.
+  - Description (optional, `Textarea`).
+  - Controlled inputs with no form library. Reuse `ItemFormField` for the label, input and error.
+  - Errors show under each field.
+- **Validation:** `createCollectionSchema` in `src/lib/validations/collections.ts`:
+  - Name is trimmed and must not be empty.
+  - A blank description becomes `null`.
+  - Length limits: name 100, description 2,000 (`COLLECTION_FIELD_LIMITS`).
+  - Input and output types are exported.
+- **Server action:** `createCollection(data)` in `src/actions/collections.ts` (no API route).
+  - Calls `auth()` first.
+  - Parses the input with Zod and returns `{ success, data, error, fieldErrors }`, the same shape as the item actions. It uses `firstIssuePerField` / `firstIssueMessage`.
+  - Wraps the work in try/catch with a friendly error message.
+- **DB query:** `createCollection(data)` in `src/lib/db/collections.ts`, scoped to the current owner the same way items are created (`getCurrentItemOwnerId()` / `userScope`). It returns a `CollectionSummary`-like result. Data stays fetched by server components through `src/lib/db` functions.
+- **After save:**
+  - Show a "Collection created" toast.
+  - Close the dialog.
+  - Call `router.refresh()` so the dashboard's Recent Collections, the collection stats and the sidebar collections list show the new collection.
+- **Failure:** show an error toast and keep the dialog open with the field errors.
+- **Tests:** unit tests for `createCollectionSchema`, the `createCollection` action (`@/auth` and the DB module mocked) and the `createCollection` query (Prisma mocked).
+
 ## Notes
+
+- Follow the item-create patterns: `NewItemDialog` / `NewItemForm`, `createItem` in `src/actions/items.ts`, and `ItemMutationResult<T>`.
+- User scoping matches the rest of the app. Data is still scoped to the demo user via `userScope` until the dashboard and sidebar switch to `session.user.id`, so new collections show up next to the existing ones.
+- A new collection has no items. Check that `getRecentCollections` / `getSidebarCollections` still place it sensibly, since they order by item `lastUsedAt` and fall back to `updatedAt`. Its card needs a neutral border when it has no dominant type.
+- Out of scope:
+  - Adding items to collections.
+  - Editing or deleting collections.
+  - Favorite toggling.
+  - `defaultTypeId`.
+  - The `/collections` pages.
+  - Free-plan collection limits.
+- No migration (`Collection` already has `name` and `description`).
+- Check in the browser:
+  - Create a collection with and without a description.
+  - A blank name and a name that's too long both show errors.
+  - The toast shows, and the dashboard and sidebar update without a reload.
+
+  Then run `npm test` and `npm run build`.
 
 ## History
 
