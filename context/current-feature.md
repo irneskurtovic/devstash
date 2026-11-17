@@ -1,33 +1,12 @@
-# Current Feature: Code Editor
+# Current Feature
 
 ## Status
 
-In Progress
+Not Started
 
 ## Goals
 
-- `CodeEditor` client component (`src/components/items/CodeEditor.tsx`) built on Monaco (`@monaco-editor/react`) with a dark theme matching the app (`#09090b` / `#18181b` / `#27272a`)
-- Used for **snippets and commands only**, in all three places content appears:
-  - Item drawer view mode (`ItemDrawerContent`): read-only editor replaces the `<pre>` block
-  - Item drawer edit mode (`ItemEditForm`): editable editor replaces the Content `Textarea`
-  - New Item dialog (`NewItemForm`): editable editor replaces the Content `Textarea`
-- Notes and prompts keep the existing `Textarea` (edit/create) and `<pre>` block (view)
-- Editor header: macOS-style window dots (red / yellow / green) on the left; language label and a quick Copy button on the right (copy shows a toast, like the drawer's Copy)
-- Language label and syntax highlighting follow the item's `language` field (updates live while editing); common aliases mapped to Monaco ids (e.g. `ts` → typescript, `js` → javascript, `sh`/`bash`/`zsh` → shell, `py` → python, `yml` → yaml); unknown or empty → plaintext
-- Fluid height: grows with content up to a max of 400px, then scrolls; thin scrollbar styled to match the theme
-- Loading state while Monaco loads (skeleton of the same shape); no SSR (client only)
-- Unit test for the language-alias mapping utility (`src/lib/`)
-- Type-specific add button on each `/items/[type]` page header (e.g. "Add Snippet", in the type's color) that opens the New Item dialog with that type preselected (user can still switch types)
-  - `NewItemDialog` / `NewItemForm` accept an optional `defaultType`; the top bar "New Item" button keeps snippet as the default
-  - Only shown for creatable types; the Files and Images pages get no add button (uploads not built yet)
-  - Helpers `isCreatableItemType(name)` and `itemTypeSingularLabel(name)` in `src/lib/constants/item-types.ts`, unit tested
-
 ## Notes
-
-- Spec: `context/features/code-editor-spec.md`.
-- Which types use the editor is decided by a helper next to `editableItemFields` (snippet, command), not hardcoded in components.
-- `@monaco-editor/react` loads Monaco from the jsdelivr CDN by default; that is acceptable for now (no self-hosting).
-- No changes to validation, server actions or the database.
 
 ## History
 
@@ -58,3 +37,4 @@ In Progress
 - **2026-11-17** — Item Drawer Edit Mode (completed, branch `feature/item-drawer-edit`): Edit (pencil, enabled once the full item has loaded) switches the open drawer inline to `ItemEditForm` (`src/components/items/`); Save and Cancel replace the action bar, Cancel discards. Controlled inputs, no form library: Title (required; Save disabled while blank), Description, Tags (comma-separated, `parseTags` in `src/lib/tags.ts` trims, drops empties, dedupes) for all types; Content textarea (snippet, prompt, command, note; plain monospace, keeps whitespace), Language (snippet, command), URL (link), decided by `editableItemFields(typeName)` in `src/lib/constants/item-types.ts`. Type, collections and dates stay read-only (shared `ItemDrawerMeta` / `ItemDrawerSection`). `updateItemSchema` (`src/lib/validations/items.ts`): trimmed non-empty title, blank optionals → null, http(s)-only URL, tags trimmed/non-empty/deduped. Server action `updateItem(itemId, data)` (`src/actions/items.ts`): `auth()`, Zod parse, `{ success, data, error, fieldErrors }` (first message per field, shown under inputs). Query `updateItem` in `src/lib/db/items.ts`: ownership via `userScope` (still the demo user), writes type-specific fields only when the item's type has them, replaces tags (`deleteMany` + `connectOrCreate` on `userId_name` for the owner), returns `ItemDetail`; shared `toItemDetail` mapper. On save the drawer updates from the returned item (summary + detail), toasts, and `router.refresh()` updates the cards; edit mode resets each time an item opens (`openKey`). Added shadcn Textarea. Orphaned tags are not cleaned up. 80 tests.
 - **2026-11-17** — Delete Item (completed, branch `feature/delete-item`): The trash button in the item drawer opens `DeleteItemDialog` (`src/components/items/`, shadcn `AlertDialog`) naming the item and warning it's permanent; Cancel keeps the drawer open, Delete shows "Deleting…" with both buttons disabled. Server action `deleteItem(itemId)` (`src/actions/items.ts`): `auth()`, rejects empty ids, `{ success, data: { id }, error }` with "Item not found." / "Couldn't delete the item. Please try again.". Query `deleteItem(id)` in `src/lib/db/items.ts` uses `deleteMany` with `userScope` + id (ownership in one statement, still the demo user) and returns whether a row was deleted; collection/tag links cascade. On success the dialog and drawer close (`onItemDeleted` from `ItemDrawerProvider`), an "Item deleted" toast shows and `router.refresh()` updates cards, stats and sidebar counts; failures show an error toast. Hard delete, view mode only; orphaned tags and file storage are not cleaned up. 87 tests.
 - **2026-11-17** — Item Create (completed, branch `feature/item-create`): The top bar "New Item" button opens `NewItemDialog` (`src/components/items/`, shadcn `Dialog`, added) with `NewItemForm`, remounted on each open so it starts empty. `ItemTypePicker` is a segmented radio group of `CREATABLE_ITEM_TYPES` (snippet, prompt, command, note, link; `src/lib/constants/item-types.ts`, file/image excluded) with type icons and colors, default snippet. Fields follow `editableItemFields(typeName)`: Title (required), Description, Tags (comma-separated via `parseTags`) for all; Content + Language for snippet/command; Content for prompt/note; URL (required) for link. Create is disabled until the title (and URL for links) is filled. `createItemSchema` (`src/lib/validations/items.ts`) extends the shared field rules (`updateItemSchema`) with `typeName: z.enum(CREATABLE_ITEM_TYPES)` and a link-requires-URL refinement. Server action `createItem(data)` (`src/actions/items.ts`): `auth()`, Zod parse, `{ success, data, error, fieldErrors }`; result/field-error types now generic (`ItemMutationResult<T>`). Query `createItem(data)` in `src/lib/db/items.ts` looks up the demo user and the system type, sets `contentType` from the type, stores only the type's fields, and links tags via the shared `tagLinks` helper (also used by `updateItem`). On success: "Item created" toast, dialog closes, `router.refresh()`; failures keep the dialog open with field errors and an error toast. Shared `ItemFormField` (label + input + error) now used by both create and edit forms. No collection assignment yet. 101 tests.
+- **2026-11-17** — Code Editor + Type Add Buttons (completed, branch `feature/code-editor`): `CodeEditor` (`src/components/items/`, `@monaco-editor/react` 4.7, Monaco loaded from the jsdelivr CDN) with a custom `devstash-dark` theme (`#09090b` background, `#18181b` header, `#27272a` border, thin themed scrollbar), macOS window dots, language label and a Copy button (toast). Used for snippets and commands only (`usesCodeEditor(typeName)` in `src/lib/constants/item-types.ts`): read-only in the drawer view (`ItemDrawerContent`), editable in `ItemEditForm` and `NewItemForm`; notes/prompts keep the `Textarea` / `<pre>`. Highlighting follows the free-text `language` field live via `toMonacoLanguage` (`src/lib/code-language.ts`: aliases like ts/js/sh/bash/zsh/py/yml/docker, case-insensitive, unknown or empty → plaintext). Fluid height from `onDidContentSizeChange` (min 48px read-only / 160px editable, max 400px, then scrolls; `alwaysConsumeMouseWheel: false`), skeleton while loading; system monospace font stack (Monaco measures glyphs from the font string, so no CSS var). Each `/items/[type]` page header has an outline "Add <Type>" button (plus icon in the type color) opening `NewItemDialog` with `defaultType` preselected (still switchable); hidden for Files/Images via `isCreatableItemType`; `itemTypeSingularLabel` for the label. `NewItemDialog` now takes `defaultType`, `label`, `variant`, `className`, `iconClassName`. No DB/validation changes. 107 tests.
