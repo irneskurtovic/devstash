@@ -58,6 +58,13 @@ export function usesCodeEditor(typeName: string): boolean {
   return CODE_EDITOR_TYPES.has(typeName);
 }
 
+const MARKDOWN_EDITOR_TYPES: ReadonlySet<string> = new Set(["prompt", "note"]);
+
+// Types whose content is Markdown, shown in the MarkdownEditor (Write/Preview).
+export function usesMarkdownEditor(typeName: string): boolean {
+  return MARKDOWN_EDITOR_TYPES.has(typeName);
+}
+
 // True for types the New Item dialog can create.
 export function isCreatableItemType(name: string): name is CreatableItemType {
   return (CREATABLE_ITEM_TYPES as readonly string[]).includes(name);

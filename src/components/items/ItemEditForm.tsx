@@ -9,6 +9,7 @@ import { updateItem, type UpdateItemFieldErrors } from "@/actions/items";
 import { ItemDrawerMeta } from "@/components/items/ItemDrawerMeta";
 import { CodeEditor } from "@/components/items/CodeEditor";
 import { ItemFormField as Field } from "@/components/items/ItemFormField";
+import { MarkdownEditor } from "@/components/items/MarkdownEditor";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -104,13 +105,12 @@ export function ItemEditForm({ item, onCancel, onSaved }: ItemEditFormProps) {
                 invalid={Boolean(errors.content)}
               />
             ) : (
-              <Textarea
+              <MarkdownEditor
                 id={fieldId("content")}
                 value={content}
-                onChange={(e) => setContent(e.target.value)}
-                spellCheck={false}
-                className="max-h-96 min-h-40 font-mono text-xs leading-relaxed md:text-xs"
-                {...errorProps("content")}
+                onChange={setContent}
+                invalid={Boolean(errors.content)}
+                describedBy={errors.content ? `${fieldId("content")}-error` : undefined}
               />
             )}
           </Field>

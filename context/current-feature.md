@@ -1,12 +1,28 @@
-# Current Feature
+# Current Feature: Markdown Editor
 
 ## Status
 
-Not Started
+In Progress
 
 ## Goals
 
+- `MarkdownEditor` component (`src/components/items/`) with Write/Preview tabs
+- Used for **notes and prompts only**, replacing the `Textarea` / `<pre>`; snippets and commands keep `CodeEditor` unchanged
+- GitHub Flavored Markdown rendering via `react-markdown` + `remark-gfm`
+- Header with a Copy button styled like `CodeEditor`'s (toast on copy)
+- Readonly mode (drawer view): Preview only, no tabs to switch
+- Edit mode (new item dialog, drawer edit): defaults to Write, Preview available
+- Fluid height up to 400px, then scrolls (same as `CodeEditor`)
+- Preview styled through a custom `.markdown-preview` class: distinct h1–h6, dark code blocks with monospace font, subtle inline code, indented ordered/unordered lists, blockquotes with left border accent, blue links with hover state, tables with borders and header background
+- Integration: `NewItemForm` (note/prompt content), `ItemEditForm` (note/prompt content), `ItemDrawerContent` (readonly view for note/prompt)
+
 ## Notes
+
+- Spec: `context/features/markdown-editor-spec.md`
+- Spec colors are `bg-[#1e1e1e]` container / `bg-[#2d2d2d]` header, but `CodeEditor` uses the app theme (`#09090b` background, `#18181b` header, `#27272a` border). Decide at start which to follow so the two editors look consistent.
+- Need a helper like `usesMarkdownEditor(typeName)` next to `usesCodeEditor` in `src/lib/constants/item-types.ts` (testable).
+- `.markdown-preview` styles go in `src/app/globals.css` (Tailwind v4, no config file).
+- New deps: `react-markdown`, `remark-gfm`. Raw HTML stays disabled (react-markdown default) so user content can't inject markup.
 
 ## History
 
