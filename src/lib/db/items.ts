@@ -2,13 +2,16 @@ import "server-only";
 
 import type { Prisma } from "@/generated/prisma/client";
 import { SYSTEM_ITEM_TYPES, editableItemFields, itemTypeSlug, sortBySystemTypeOrder } from "@/lib/constants/item-types";
+import { ITEMS_PER_PAGE } from "@/lib/constants/pagination";
 import { prisma } from "@/lib/prisma";
 import { DEMO_USER_EMAIL, userScope } from "@/lib/db/current-user";
 import { itemTypeSelect } from "@/lib/db/item-types";
 import { itemFileUrl } from "@/lib/items";
+import { getPageCount, pageOffset } from "@/lib/pagination";
 import { contentPreview } from "@/lib/search";
 import type { CreateItemData, UpdateItemData } from "@/lib/validations/items";
 import type { ItemDetail, ItemStats, ItemSummary, SidebarItemType } from "@/types/item";
+import type { PaginatedResult } from "@/types/pagination";
 import type { SearchItem } from "@/types/search";
 
 const itemSummarySelect = {
@@ -57,24 +60,33 @@ export async function getRecentItems(limit: number): Promise<ItemSummary[]> {
   return items.map(toItemSummary);
 }
 
-// All of the user's items of one system type, most recently used first.
-export async function getItemsByType(typeName: string): Promise<ItemSummary[]> {
-  const items = await prisma.item.findMany({
-    where: { ...userScope, itemType: { name: typeName, isSystem: true } },
-    select: itemSummarySelect,
-    orderBy: recencyOrder,
-  });
-  return items.map(toItemSummary);
+// One page of the user's items matching `where`, most recently used first. The count and page load
+// together; a page past the end is clamped to the last page (e.g. after deleting its only item).
+async function getItemPage(where: Prisma.ItemWhereInput, page: number): Promise<PaginatedResult<ItemSummary>> {
+  const findPage = (n: number) =>
+    prisma.item.findMany({
+      where,
+      select: itemSummarySelect,
+      orderBy: recencyOrder,
+      skip: pageOffset(n, ITEMS_PER_PAGE),
+      take: ITEMS_PER_PAGE,
+    });
+
+  const [total, rows] = await Promise.all([prisma.item.count({ where }), findPage(page)]);
+  const pageCount = getPageCount(total, ITEMS_PER_PAGE);
+  const current = Math.min(page, pageCount);
+  const items = current === page ? rows : await findPage(current);
+  return { items: items.map(toItemSummary), total, page: current, pageCount };
 }
 
-// The user's items in one collection, most recently used first.
-export async function getItemsInCollection(collectionId: string): Promise<ItemSummary[]> {
-  const items = await prisma.item.findMany({
-    where: { ...userScope, collections: { some: { collectionId } } },
-    select: itemSummarySelect,
-    orderBy: recencyOrder,
-  });
-  return items.map(toItemSummary);
+// One page of the user's items of one system type.
+export async function getItemsByType(typeName: string, page: number): Promise<PaginatedResult<ItemSummary>> {
+  return getItemPage({ ...userScope, itemType: { name: typeName, isSystem: true } }, page);
+}
+
+// One page of the user's items in one collection.
+export async function getItemsInCollection(collectionId: string, page: number): Promise<PaginatedResult<ItemSummary>> {
+  return getItemPage({ ...userScope, collections: { some: { collectionId } } }, page);
 }
 
 // All of the user's items for the command palette, most recently used first, each with a short preview
