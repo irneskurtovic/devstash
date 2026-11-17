@@ -6,8 +6,10 @@ import { prisma } from "@/lib/prisma";
 import { DEMO_USER_EMAIL, userScope } from "@/lib/db/current-user";
 import { itemTypeSelect } from "@/lib/db/item-types";
 import { itemFileUrl } from "@/lib/items";
+import { contentPreview } from "@/lib/search";
 import type { CreateItemData, UpdateItemData } from "@/lib/validations/items";
 import type { ItemDetail, ItemStats, ItemSummary, SidebarItemType } from "@/types/item";
+import type { SearchItem } from "@/types/search";
 
 const itemSummarySelect = {
   id: true,
@@ -73,6 +75,20 @@ export async function getItemsInCollection(collectionId: string): Promise<ItemSu
     orderBy: recencyOrder,
   });
   return items.map(toItemSummary);
+}
+
+// All of the user's items for the command palette, most recently used first, each with a short preview
+// of its content, link URL or file name.
+export async function getSearchItems(): Promise<SearchItem[]> {
+  const items = await prisma.item.findMany({
+    where: userScope,
+    select: { ...itemSummarySelect, content: true, url: true },
+    orderBy: recencyOrder,
+  });
+  return items.map(({ content, url, ...item }) => ({
+    ...toItemSummary(item),
+    preview: contentPreview(content ?? url ?? item.fileName),
+  }));
 }
 
 const itemDetailSelect = {

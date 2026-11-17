@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const findFirst = vi.fn();
+const findMany = vi.fn();
 const update = vi.fn();
 const deleteMany = vi.fn();
 const create = vi.fn();
@@ -8,13 +9,13 @@ const findUniqueOrThrow = vi.fn();
 const findFirstOrThrow = vi.fn();
 vi.mock("@/lib/prisma", () => ({
   prisma: {
-    item: { findFirst, update, deleteMany, create },
+    item: { findFirst, findMany, update, deleteMany, create },
     user: { findUniqueOrThrow },
     itemType: { findFirstOrThrow },
   },
 }));
 
-const { createItem, deleteItem, getItemDetail, getItemFile, isFileKeyInUse, updateItem } = await import("@/lib/db/items");
+const { createItem, deleteItem, getItemDetail, getItemFile, getSearchItems, isFileKeyInUse, updateItem } = await import("@/lib/db/items");
 const { DEMO_USER_EMAIL, userScope } = await import("@/lib/db/current-user");
 
 const createdAt = new Date("2026-01-15T10:00:00.000Z");
@@ -43,6 +44,7 @@ const row = {
 
 beforeEach(() => {
   findFirst.mockReset();
+  findMany.mockReset();
   update.mockReset();
   deleteMany.mockReset();
   create.mockReset();
@@ -338,5 +340,61 @@ describe("createItem", () => {
     setup("TEXT");
     await createItem(data, file);
     expect(create.mock.calls[0][0].data).not.toHaveProperty("fileUrl");
+  });
+});
+
+describe("getSearchItems", () => {
+  const searchRow = {
+    id: "item_1",
+    title: "useAuth hook",
+    description: null,
+    isFavorite: false,
+    isPinned: false,
+    createdAt,
+    lastUsedAt: null,
+    fileName: null,
+    fileSize: null,
+    itemType: { id: "system_snippet", name: "snippet", icon: "Code", color: "#3b82f6" },
+    tags: [{ tag: { name: "auth" } }],
+    content: "export function\n  useAuth() {}",
+    url: null,
+  };
+
+  it("only reads the current user's items, most recent first", async () => {
+    findMany.mockResolvedValue([]);
+    await getSearchItems();
+    expect(findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: userScope, orderBy: expect.any(Array) }),
+    );
+  });
+
+  it("returns summaries with a single-line content preview", async () => {
+    findMany.mockResolvedValue([searchRow]);
+    const [result] = await getSearchItems();
+    expect(result).toEqual({
+      id: "item_1",
+      title: "useAuth hook",
+      description: null,
+      isFavorite: false,
+      isPinned: false,
+      createdAt,
+      lastUsedAt: null,
+      fileName: null,
+      fileSize: null,
+      type: { id: "system_snippet", name: "snippet", icon: "Code", color: "#3b82f6" },
+      tags: ["auth"],
+      preview: "export function useAuth() {}",
+    });
+    expect(result).not.toHaveProperty("content");
+  });
+
+  it("falls back to the link URL, then the file name", async () => {
+    findMany.mockResolvedValue([
+      { ...searchRow, id: "link", content: null, url: "https://example.com" },
+      { ...searchRow, id: "file", content: null, fileName: "notes.pdf" },
+      { ...searchRow, id: "empty", content: null },
+    ]);
+    const results = await getSearchItems();
+    expect(results.map(({ preview }) => preview)).toEqual(["https://example.com", "notes.pdf", null]);
   });
 });

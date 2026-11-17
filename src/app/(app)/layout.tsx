@@ -16,10 +16,11 @@ export default function AppLayout({
         <SidebarCollectionsSection />
       </AppSidebar>
       <SidebarInset className="min-h-0 min-w-0">
-        <TopBar />
-        <div className="flex-1 overflow-y-auto p-6">
-          <ItemDrawerProvider>{children}</ItemDrawerProvider>
-        </div>
+        {/* Wraps the top bar too: the search palette opens items in the drawer. */}
+        <ItemDrawerProvider>
+          <TopBar />
+          <div className="flex-1 overflow-y-auto p-6">{children}</div>
+        </ItemDrawerProvider>
       </SidebarInset>
     </SidebarProvider>
   );
