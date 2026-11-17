@@ -1,6 +1,6 @@
 "use server";
 
-import { z } from "zod";
+import type { ZodError } from "zod";
 
 import { auth } from "@/auth";
 import {
@@ -13,6 +13,7 @@ import {
 } from "@/lib/db/items";
 import { isUploadItemType } from "@/lib/file-uploads";
 import { deleteFile, getFileInfo, isOwnedFileKey } from "@/lib/r2";
+import { firstIssueMessage, firstIssuePerField } from "@/lib/validations/errors";
 import {
   createItemSchema,
   updateItemSchema,
@@ -40,12 +41,9 @@ function failure<T>(error: string, fieldErrors?: FieldErrors<T>): ItemMutationRe
   return { success: false, data: null, error, fieldErrors };
 }
 
-// First message per field, e.g. { title: "Title is required" }.
-function firstFieldErrors<T>(error: z.ZodError<T>): FieldErrors<T> {
-  const { fieldErrors } = z.flattenError(error);
-  return Object.fromEntries(
-    Object.entries(fieldErrors).map(([field, messages]) => [field, (messages as string[] | undefined)?.[0]]),
-  ) as FieldErrors<T>;
+// Result for input that failed validation: the first message overall and per field.
+function invalid<T>(error: ZodError): ItemMutationResult<T> {
+  return failure(firstIssueMessage(error), firstIssuePerField<keyof T & string>(error) as FieldErrors<T>);
 }
 
 const UPLOAD_MISSING = "Upload not found. Please upload the file again.";
@@ -67,7 +65,7 @@ export async function createItem(data: CreateItemInput): Promise<CreateItemResul
 
   const parsed = createItemSchema.safeParse(data);
   if (!parsed.success) {
-    return failure(parsed.error.issues[0]?.message ?? "Invalid input", firstFieldErrors(parsed.error));
+    return invalid<CreateItemInput>(parsed.error);
   }
 
   try {
@@ -95,7 +93,7 @@ export async function updateItem(itemId: string, data: UpdateItemInput): Promise
 
   const parsed = updateItemSchema.safeParse(data);
   if (!parsed.success) {
-    return failure(parsed.error.issues[0]?.message ?? "Invalid input", firstFieldErrors(parsed.error));
+    return invalid<UpdateItemInput>(parsed.error);
   }
 
   try {

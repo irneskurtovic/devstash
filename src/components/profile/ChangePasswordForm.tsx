@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { changePasswordSchema } from "@/lib/validations/auth";
+import { firstIssuePerField } from "@/lib/validations/errors";
 
 type Field = "currentPassword" | "password" | "confirmPassword";
 type FieldErrors = Partial<Record<Field, string>>;
@@ -21,9 +22,7 @@ const FIELDS: { name: Field; label: string; autoComplete: string }[] = [
 
 const INITIAL_STATE: ChangePasswordState = { success: false, data: null, error: null };
 
-function isField(value: PropertyKey | undefined): value is Field {
-  return FIELDS.some(({ name }) => name === value);
-}
+const FIELD_NAMES = FIELDS.map(({ name }) => name);
 
 export function ChangePasswordForm() {
   const [open, setOpen] = useState(false);
@@ -48,12 +47,7 @@ export function ChangePasswordForm() {
       return;
     }
     event.preventDefault();
-    const errors: FieldErrors = {};
-    for (const issue of result.error.issues) {
-      const field = issue.path[0];
-      if (isField(field) && !errors[field]) errors[field] = issue.message;
-    }
-    setFieldErrors(errors);
+    setFieldErrors(firstIssuePerField(result.error, FIELD_NAMES));
   }
 
   function close() {

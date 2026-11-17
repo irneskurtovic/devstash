@@ -12,6 +12,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useRateLimitToast } from "@/hooks/use-rate-limit-toast";
 import { resetPasswordSchema } from "@/lib/validations/auth";
+import { firstIssuePerField } from "@/lib/validations/errors";
 
 type Field = "password" | "confirmPassword";
 type FieldErrors = Partial<Record<Field, string>>;
@@ -24,6 +25,8 @@ const FIELDS: { name: Field; label: string }[] = [
   { name: "password", label: "New password" },
   { name: "confirmPassword", label: "Confirm new password" },
 ];
+
+const FIELD_NAMES = FIELDS.map(({ name }) => name);
 
 const INITIAL_STATE: ResetPasswordState = { success: false, data: null, error: null };
 
@@ -46,14 +49,7 @@ export function ResetPasswordForm({ token }: ResetPasswordFormProps) {
       return;
     }
     event.preventDefault();
-    const errors: FieldErrors = {};
-    for (const issue of result.error.issues) {
-      const field = issue.path[0];
-      if ((field === "password" || field === "confirmPassword") && !errors[field]) {
-        errors[field] = issue.message;
-      }
-    }
-    setFieldErrors(errors);
+    setFieldErrors(firstIssuePerField(result.error, FIELD_NAMES));
   }
 
   // The link was used or expired after the page loaded.

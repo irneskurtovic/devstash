@@ -1,12 +1,62 @@
-# Current Feature
+# Code Refactors
 
 ## Status
 
-Not Started
+In Progress
+
+Branch: `refactor/code-cleanup`
 
 ## Goals
 
+Break up duplicated and oversized code found in the 2026-11-17 scan. None of these change behaviour (one exception in Notes).
+
+1. **Shared item form fields:** extract `ItemFields` (`src/components/items/ItemFields.tsx`), which renders Title, Description, Content (`CodeEditor` or `MarkdownEditor` via `usesCodeEditor`), Language, URL and Tags based on `editableItemFields(typeName)`. Props:
+   - `typeName`
+   - `values`
+   - `onChange(field, value)`
+   - `errors`
+   - `formId`
+   - `autoFocusTitle`
+
+   It owns the `fieldId` / `errorProps` helpers. `NewItemForm` and `ItemEditForm` keep their own state, submit logic, type picker / file upload and buttons, and render `ItemFields` for the shared part.
+2. **First Zod error per field:** add `firstIssuePerField(error, fields?)` in `src/lib/validations/errors.ts`. It returns `{ field: message }` with the first message per field, optionally restricted to known fields. Use it in:
+   - `SignInForm`
+   - `RegisterForm`
+   - `ResetPasswordForm`
+   - `ChangePasswordForm`
+   - `firstFieldErrors` in `src/actions/items.ts` (which it replaces)
+
+   Unit tests.
+3. **Editor frame and clipboard helper:**
+   - Extract `EditorFrame` (`src/components/items/EditorFrame.tsx`) with the shared window chrome of `CodeEditor` and `MarkdownEditor`:
+     - bordered `#09090b` body
+     - `#18181b` header
+     - invalid ring
+     - a left slot (window dots or the Write/Preview tabs)
+     - the label
+     - the Copy button
+   - Add `copyToClipboard(text)` (`src/lib/clipboard.ts`), which writes the text and shows the "Copied to clipboard" / "Could not copy to clipboard" toasts. Use it in `CodeEditor`, `MarkdownEditor` and `ItemDrawerActions`. `QuickCopyButton` keeps its pending-blob path.
+4. **Split `src/app/(app)/items/[type]/page.tsx`:**
+   - Move `FileList`, `ItemsSkeleton` and `TypeHeader` into `src/components/items/`.
+   - Move the layout choice (`isGalleryType`, `isFileListType`, grid classes) into one helper, e.g. `itemListLayout(typeName)` → `"files" | "gallery" | "cards"` in `src/lib/constants/item-types.ts`, with a test.
+   - The page keeps `generateStaticParams`, `generateMetadata`, the Suspense boundaries and data loading.
+5. **Auth action helpers (`src/actions/auth.ts`):**
+   - `readEmail(formData)` replaces the 3 copies of the `typeof raw === "string"` lines.
+   - `firstIssueMessage(error)` (in `src/lib/validations/errors.ts`) replaces the 7 copies of `parsed.error.issues[0]?.message ?? "Invalid input"` across the actions and the register route.
+   - A generic `AuthActionState<TData>` (`success`, `rateLimited?`, `data`, `error`) replaces the four near-identical state interfaces. The exported type names stay as aliases, so the forms don't change.
+
 ## Notes
+
+- Behaviour change in goal 1: the edit form's URL field gains `required` (the create form already has it), since link items need a URL.
+- Out of scope: splitting mutations out of `src/lib/db/items.ts`, deleting abandoned uploads, and the other deferred scan items.
+- Add unit tests for the new utilities: `firstIssuePerField`, `firstIssueMessage`, `itemListLayout`, and `readEmail` if it's exported. Existing tests must keep passing unchanged, except where imports move.
+- Check in the browser:
+  - Create and edit items of each type: code editor, markdown editor, link, file.
+  - Sign-in, register and change-password validation errors.
+  - The Copy buttons in the editors and the drawer.
+  - `/items/files`, `/items/images` and `/items/snippets`.
+
+  Then run `npm test` and `npm run build`.
 
 ## History
 

@@ -3,10 +3,8 @@
 import { useId, useState } from "react";
 import ReactMarkdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
-import { Copy } from "lucide-react";
-import { toast } from "sonner";
 
-import { Button } from "@/components/ui/button";
+import { EditorFrame } from "@/components/items/EditorFrame";
 import { cn } from "@/lib/utils";
 
 type Tab = "write" | "preview";
@@ -47,6 +45,37 @@ function MarkdownPreview({ value, minHeightClass }: { value: string; minHeightCl
   );
 }
 
+interface ModeTabsProps {
+  active: Tab;
+  onChange: (tab: Tab) => void;
+  tabId: (tab: Tab) => string;
+  panelId: string;
+}
+
+function ModeTabs({ active, onChange, tabId, panelId }: ModeTabsProps) {
+  return (
+    <div role="tablist" aria-label="Editor mode" className="flex items-center gap-1">
+      {(["write", "preview"] as const).map((name) => (
+        <button
+          key={name}
+          type="button"
+          role="tab"
+          id={tabId(name)}
+          aria-selected={active === name}
+          aria-controls={panelId}
+          onClick={() => onChange(name)}
+          className={cn(
+            "rounded-md px-2 py-0.5 text-xs font-medium capitalize text-muted-foreground transition-colors hover:text-foreground",
+            active === name && "bg-[#27272a] text-foreground",
+          )}
+        >
+          {name}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 // Markdown editor in the same window chrome as CodeEditor: Write/Preview tabs when editable,
 // preview only when read-only. Grows with its content up to 400px, then scrolls.
 export function MarkdownEditor({
@@ -65,62 +94,21 @@ export function MarkdownEditor({
   const tabId = (name: Tab) => `${baseId}-${name}-tab`;
   const panelId = `${baseId}-panel`;
 
-  async function handleCopy() {
-    try {
-      await navigator.clipboard.writeText(value);
-      toast.success("Copied to clipboard");
-    } catch {
-      toast.error("Could not copy to clipboard");
-    }
-  }
-
   return (
-    <div
-      className={cn(
-        "overflow-hidden rounded-lg border bg-[#09090b]",
-        invalid && "border-destructive ring-3 ring-destructive/20",
-        className,
-      )}
-    >
-      <div className="flex h-9 items-center justify-between border-b bg-[#18181b] px-3">
-        {readOnly ? (
+    <EditorFrame
+      start={
+        readOnly ? (
           <span className="text-xs font-medium text-muted-foreground">Preview</span>
         ) : (
-          <div role="tablist" aria-label="Editor mode" className="flex items-center gap-1">
-            {(["write", "preview"] as const).map((name) => (
-              <button
-                key={name}
-                type="button"
-                role="tab"
-                id={tabId(name)}
-                aria-selected={activeTab === name}
-                aria-controls={panelId}
-                onClick={() => setTab(name)}
-                className={cn(
-                  "rounded-md px-2 py-0.5 text-xs font-medium capitalize text-muted-foreground transition-colors hover:text-foreground",
-                  activeTab === name && "bg-[#27272a] text-foreground",
-                )}
-              >
-                {name}
-              </button>
-            ))}
-          </div>
-        )}
-        <div className="flex items-center gap-1">
-          <span className="font-mono text-xs text-muted-foreground">markdown</span>
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-xs"
-            onClick={handleCopy}
-            disabled={value.length === 0}
-            aria-label="Copy content"
-          >
-            <Copy />
-          </Button>
-        </div>
-      </div>
-
+          <ModeTabs active={activeTab} onChange={setTab} tabId={tabId} panelId={panelId} />
+        )
+      }
+      label="markdown"
+      copyValue={value}
+      copyLabel="Copy content"
+      invalid={invalid}
+      className={className}
+    >
       <div id={panelId} role={readOnly ? undefined : "tabpanel"} aria-labelledby={readOnly ? undefined : tabId(activeTab)}>
         {activeTab === "write" ? (
           <textarea
@@ -138,6 +126,6 @@ export function MarkdownEditor({
           <MarkdownPreview value={value} minHeightClass={readOnly ? "min-h-12" : "min-h-40"} />
         )}
       </div>
-    </div>
+    </EditorFrame>
   );
 }

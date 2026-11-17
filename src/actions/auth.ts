@@ -23,38 +23,27 @@ import {
   resetPasswordSchema,
   signInSchema,
 } from "@/lib/validations/auth";
+import { firstIssueMessage } from "@/lib/validations/errors";
 import { EMAIL_VERIFICATION_ENABLED, sendVerification, sentRecently } from "@/lib/verification";
 
-export interface SignInState {
+// Shared shape of the auth form actions' state (used with useActionState).
+export interface AuthActionState<TData> {
   success: boolean;
   // Set when the error is a rate limit; the form shows it as a toast.
   rateLimited?: boolean;
-  data: { email: string; unverified?: boolean } | null;
+  data: TData | null;
   error: string | null;
 }
 
-export interface ResendVerificationState {
-  success: boolean;
-  // Set when the error is a rate limit; the form shows it as a toast.
-  rateLimited?: boolean;
-  data: { email: string } | null;
-  error: string | null;
-}
+export type SignInState = AuthActionState<{ email: string; unverified?: boolean }>;
+export type ResendVerificationState = AuthActionState<{ email: string }>;
+export type ForgotPasswordState = AuthActionState<{ email: string }>;
+export type ResetPasswordState = AuthActionState<{ tokenStatus: Exclude<ResetPasswordResult, "reset"> }>;
 
-export interface ForgotPasswordState {
-  success: boolean;
-  // Set when the error is a rate limit; the form shows it as a toast.
-  rateLimited?: boolean;
-  data: { email: string } | null;
-  error: string | null;
-}
-
-export interface ResetPasswordState {
-  success: boolean;
-  // Set when the error is a rate limit; the form shows it as a toast.
-  rateLimited?: boolean;
-  data: { tokenStatus: Exclude<ResetPasswordResult, "reset"> } | null;
-  error: string | null;
+// The submitted email as typed (kept in the form after an error), or "" when missing.
+function readEmail(formData: FormData): string {
+  const email = formData.get("email");
+  return typeof email === "string" ? email : "";
 }
 
 /** Counts one attempt; returns the user-facing message when the limit is exceeded. */
@@ -68,11 +57,10 @@ export async function signInWithCredentials(
   _prevState: SignInState,
   formData: FormData,
 ): Promise<SignInState> {
-  const rawEmail = formData.get("email");
-  const email = typeof rawEmail === "string" ? rawEmail : "";
+  const email = readEmail(formData);
   const parsed = signInSchema.safeParse({ email, password: formData.get("password") });
   if (!parsed.success) {
-    return { success: false, data: { email }, error: parsed.error.issues[0]?.message ?? "Invalid input" };
+    return { success: false, data: { email }, error: firstIssueMessage(parsed.error) };
   }
 
   try {
@@ -112,11 +100,10 @@ export async function resendVerificationEmail(
   _prevState: ResendVerificationState,
   formData: FormData,
 ): Promise<ResendVerificationState> {
-  const rawEmail = formData.get("email");
-  const email = typeof rawEmail === "string" ? rawEmail : "";
+  const email = readEmail(formData);
   const parsed = resendVerificationSchema.safeParse({ email });
   if (!parsed.success) {
-    return { success: false, data: { email }, error: parsed.error.issues[0]?.message ?? "Invalid input" };
+    return { success: false, data: { email }, error: firstIssueMessage(parsed.error) };
   }
 
   if (!EMAIL_VERIFICATION_ENABLED) {
@@ -148,11 +135,10 @@ export async function requestPasswordResetEmail(
   _prevState: ForgotPasswordState,
   formData: FormData,
 ): Promise<ForgotPasswordState> {
-  const rawEmail = formData.get("email");
-  const email = typeof rawEmail === "string" ? rawEmail : "";
+  const email = readEmail(formData);
   const parsed = forgotPasswordSchema.safeParse({ email });
   if (!parsed.success) {
-    return { success: false, data: { email }, error: parsed.error.issues[0]?.message ?? "Invalid input" };
+    return { success: false, data: { email }, error: firstIssueMessage(parsed.error) };
   }
 
   const limited = await checkRateLimit("forgotPassword");
@@ -178,7 +164,7 @@ export async function resetPasswordWithToken(
     confirmPassword: formData.get("confirmPassword"),
   });
   if (!parsed.success) {
-    return { success: false, data: null, error: parsed.error.issues[0]?.message ?? "Invalid input" };
+    return { success: false, data: null, error: firstIssueMessage(parsed.error) };
   }
 
   const limited = await checkRateLimit("resetPassword");

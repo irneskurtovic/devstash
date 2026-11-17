@@ -1,10 +1,10 @@
 "use client";
 
 import { Copy, Download, Pencil, Pin, Star } from "lucide-react";
-import { toast } from "sonner";
 
 import { DeleteItemDialog } from "@/components/items/DeleteItemDialog";
 import { Button } from "@/components/ui/button";
+import { copyToClipboard } from "@/lib/clipboard";
 import { getItemCopyText } from "@/lib/item-detail";
 import { cn } from "@/lib/utils";
 import type { ItemDetail, ItemSummary } from "@/types/item";
@@ -21,14 +21,9 @@ export function ItemDrawerActions({ summary, detail, onEdit, onDeleted }: ItemDr
   const copyText = detail ? getItemCopyText(detail) : null;
   const downloadUrl = detail?.contentType === "FILE" ? detail.fileUrl : null;
 
-  async function handleCopy() {
+  function handleCopy() {
     if (!detail || !copyText) return;
-    try {
-      await navigator.clipboard.writeText(getItemCopyText(detail, window.location.origin) ?? copyText);
-      toast.success("Copied to clipboard");
-    } catch {
-      toast.error("Could not copy to clipboard");
-    }
+    void copyToClipboard(getItemCopyText(detail, window.location.origin) ?? copyText);
   }
 
   return (

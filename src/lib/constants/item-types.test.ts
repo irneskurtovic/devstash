@@ -4,6 +4,7 @@ import {
   CREATABLE_ITEM_TYPES,
   editableItemFields,
   isCreatableItemType,
+  itemListLayout,
   itemTypeLabel,
   itemTypeSingularLabel,
   itemTypeSlug,
@@ -100,5 +101,15 @@ describe("sortBySystemTypeOrder", () => {
     const types = [{ name: "image" }, { name: "note" }, { name: "snippet" }, { name: "link" }];
     expect(sortBySystemTypeOrder(types).map((type) => type.name)).toEqual(["snippet", "note", "link", "image"]);
     expect(types[0]?.name).toBe("image");
+  });
+});
+
+describe("itemListLayout", () => {
+  it("lists files as rows, images as a gallery and other types as cards", () => {
+    expect(itemListLayout("file")).toBe("files");
+    expect(itemListLayout("image")).toBe("gallery");
+    for (const typeName of ["snippet", "prompt", "command", "note", "link"]) {
+      expect(itemListLayout(typeName)).toBe("cards");
+    }
   });
 });

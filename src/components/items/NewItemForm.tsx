@@ -5,16 +5,13 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 
 import { createItem, type CreateItemFieldErrors } from "@/actions/items";
-import { CodeEditor } from "@/components/items/CodeEditor";
 import { FileUpload } from "@/components/items/FileUpload";
+import { ItemFields, itemFieldId, type ItemFieldName, type ItemFieldValues } from "@/components/items/ItemFields";
 import { ItemFormField as Field } from "@/components/items/ItemFormField";
 import { ItemTypePicker } from "@/components/items/ItemTypePicker";
-import { MarkdownEditor } from "@/components/items/MarkdownEditor";
 import { Button } from "@/components/ui/button";
 import { DialogFooter } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
-import { editableItemFields, usesCodeEditor, type CreatableItemType } from "@/lib/constants/item-types";
+import { editableItemFields, type CreatableItemType } from "@/lib/constants/item-types";
 import { isUploadItemType } from "@/lib/file-uploads";
 import { parseTags } from "@/lib/tags";
 import type { UploadResultData } from "@/types/upload";
@@ -25,6 +22,8 @@ interface NewItemFormProps {
   onCreated: () => void;
 }
 
+const EMPTY_VALUES: ItemFieldValues = { title: "", description: "", content: "", language: "", url: "", tags: "" };
+
 // Create form for the New Item dialog: controlled inputs, saved through the createItem server action.
 export function NewItemForm({ defaultType, onCancel, onCreated }: NewItemFormProps) {
   const router = useRouter();
@@ -32,23 +31,22 @@ export function NewItemForm({ defaultType, onCancel, onCreated }: NewItemFormPro
   const [isPending, startTransition] = useTransition();
   const [errors, setErrors] = useState<CreateItemFieldErrors>({});
   const [typeName, setTypeName] = useState<CreatableItemType>(defaultType);
-  const [title, setTitle] = useState("");
-  const [description, setDescription] = useState("");
-  const [tags, setTags] = useState("");
-  const [content, setContent] = useState("");
-  const [language, setLanguage] = useState("");
-  const [url, setUrl] = useState("");
+  const [values, setValues] = useState<ItemFieldValues>(EMPTY_VALUES);
   const [upload, setUpload] = useState<UploadResultData | null>(null);
   const [uploading, setUploading] = useState(false);
 
   const fields = editableItemFields(typeName);
-  const codeEditor = usesCodeEditor(typeName);
   const uploadType = isUploadItemType(typeName) ? typeName : null;
-  const fieldId = (name: string) => `${formId}-${name}`;
-  const errorProps = (name: keyof CreateItemFieldErrors) =>
-    errors[name] ? { "aria-invalid": true, "aria-describedby": `${fieldId(name)}-error` } : {};
+  const fileFieldId = itemFieldId(formId, "fileKey");
   const canSubmit =
-    title.trim() !== "" && (!fields.url || url.trim() !== "") && (!uploadType || upload !== null) && !uploading;
+    values.title.trim() !== "" &&
+    (!fields.url || values.url.trim() !== "") &&
+    (!uploadType || upload !== null) &&
+    !uploading;
+
+  function handleChange(field: ItemFieldName, value: string) {
+    setValues((current) => ({ ...current, [field]: value }));
+  }
 
   function handleTypeChange(next: CreatableItemType) {
     if (next !== typeName) setUpload(null);
@@ -58,7 +56,9 @@ export function NewItemForm({ defaultType, onCancel, onCreated }: NewItemFormPro
   // A file name is a sensible default title. Reads the latest title, since the user may type during the upload.
   function handleUploaded(result: UploadResultData | null) {
     setUpload(result);
-    if (result) setTitle((current) => (current.trim() === "" ? result.fileName : current));
+    if (result) {
+      setValues((current) => (current.title.trim() === "" ? { ...current, title: result.fileName } : current));
+    }
   }
 
   function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
@@ -66,12 +66,12 @@ export function NewItemForm({ defaultType, onCancel, onCreated }: NewItemFormPro
     startTransition(async () => {
       const result = await createItem({
         typeName,
-        title,
-        description,
-        tags: parseTags(tags),
-        content: fields.content ? content : null,
-        language: fields.language ? language : null,
-        url: fields.url ? url : null,
+        title: values.title,
+        description: values.description,
+        tags: parseTags(values.tags),
+        content: fields.content ? values.content : null,
+        language: fields.language ? values.language : null,
+        url: fields.url ? values.url : null,
         fileKey: uploadType ? upload?.key : null,
       });
 
@@ -92,100 +92,29 @@ export function NewItemForm({ defaultType, onCancel, onCreated }: NewItemFormPro
       <ItemTypePicker value={typeName} onChange={handleTypeChange} disabled={isPending || uploading} />
 
       {uploadType && (
-        <Field id={fieldId("fileKey")} label={uploadType === "image" ? "Image" : "File"} error={errors.fileKey}>
+        <Field id={fileFieldId} label={uploadType === "image" ? "Image" : "File"} error={errors.fileKey}>
           <FileUpload
             key={uploadType}
-            id={fieldId("fileKey")}
+            id={fileFieldId}
             typeName={uploadType}
             value={upload}
             onChange={handleUploaded}
             onUploadingChange={setUploading}
             disabled={isPending}
             invalid={Boolean(errors.fileKey)}
-            describedBy={errors.fileKey ? `${fieldId("fileKey")}-error` : undefined}
+            describedBy={errors.fileKey ? `${fileFieldId}-error` : undefined}
           />
         </Field>
       )}
 
-      <Field id={fieldId("title")} label="Title" error={errors.title}>
-        <Input
-          id={fieldId("title")}
-          value={title}
-          onChange={(e) => setTitle(e.target.value)}
-          required
-          autoFocus
-          {...errorProps("title")}
-        />
-      </Field>
-
-      <Field id={fieldId("description")} label="Description" error={errors.description}>
-        <Textarea
-          id={fieldId("description")}
-          value={description}
-          onChange={(e) => setDescription(e.target.value)}
-          rows={2}
-          {...errorProps("description")}
-        />
-      </Field>
-
-      {fields.content && (
-        <Field id={fieldId("content")} label="Content" error={errors.content}>
-          {codeEditor ? (
-            <CodeEditor
-              value={content}
-              onChange={setContent}
-              language={language}
-              ariaLabel="Content"
-              invalid={Boolean(errors.content)}
-            />
-          ) : (
-            <MarkdownEditor
-              id={fieldId("content")}
-              value={content}
-              onChange={setContent}
-              invalid={Boolean(errors.content)}
-              describedBy={errors.content ? `${fieldId("content")}-error` : undefined}
-            />
-          )}
-        </Field>
-      )}
-
-      {fields.language && (
-        <Field id={fieldId("language")} label="Language" error={errors.language}>
-          <Input
-            id={fieldId("language")}
-            value={language}
-            onChange={(e) => setLanguage(e.target.value)}
-            placeholder="e.g. typescript"
-            {...errorProps("language")}
-          />
-        </Field>
-      )}
-
-      {fields.url && (
-        <Field id={fieldId("url")} label="URL" error={errors.url}>
-          <Input
-            id={fieldId("url")}
-            type="url"
-            value={url}
-            onChange={(e) => setUrl(e.target.value)}
-            placeholder="https://"
-            required
-            {...errorProps("url")}
-          />
-        </Field>
-      )}
-
-      <Field id={fieldId("tags")} label="Tags" error={errors.tags}>
-        <Input
-          id={fieldId("tags")}
-          value={tags}
-          onChange={(e) => setTags(e.target.value)}
-          placeholder="react, hooks, auth"
-          {...errorProps("tags")}
-        />
-        <p className="text-xs text-muted-foreground">Separate tags with commas.</p>
-      </Field>
+      <ItemFields
+        typeName={typeName}
+        values={values}
+        onChange={handleChange}
+        errors={errors}
+        formId={formId}
+        autoFocusTitle
+      />
 
       <DialogFooter>
         <Button type="button" variant="ghost" onClick={onCancel} disabled={isPending}>

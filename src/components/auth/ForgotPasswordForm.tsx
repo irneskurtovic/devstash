@@ -12,6 +12,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useRateLimitToast } from "@/hooks/use-rate-limit-toast";
 import { forgotPasswordSchema } from "@/lib/validations/auth";
+import { firstIssueMessage } from "@/lib/validations/errors";
 
 const INITIAL_STATE: ForgotPasswordState = { success: false, data: null, error: null };
 
@@ -29,7 +30,7 @@ export function ForgotPasswordForm() {
       return;
     }
     event.preventDefault();
-    setEmailError(result.error.issues[0]?.message);
+    setEmailError(firstIssueMessage(result.error));
   }
 
   return (

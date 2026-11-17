@@ -22,6 +22,15 @@ export function itemTypeLabel(name: string): string {
 
 export type SystemItemType = (typeof SYSTEM_ITEM_TYPES)[number];
 
+export type ItemListLayout = "files" | "gallery" | "cards";
+
+// How /items/[type] lists a type: files as rows, images as a thumbnail gallery, the rest as cards.
+export function itemListLayout(typeName: string): ItemListLayout {
+  if (typeName === "file") return "files";
+  if (typeName === "image") return "gallery";
+  return "cards";
+}
+
 const SYSTEM_TYPE_ORDER: readonly string[] = SYSTEM_ITEM_TYPES.map((type) => type.name);
 
 // A sorted copy of item types in the canonical SYSTEM_ITEM_TYPES order (snippet, prompt, …).
