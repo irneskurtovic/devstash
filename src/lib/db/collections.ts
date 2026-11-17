@@ -6,8 +6,9 @@ import { prisma } from "@/lib/prisma";
 import { userScope } from "@/lib/db/current-user";
 import { itemTypeSelect } from "@/lib/db/item-types";
 import { getCurrentItemOwnerId, getItemsInCollection } from "@/lib/db/items";
-import type { CreateCollectionData } from "@/lib/validations/collections";
+import type { CreateCollectionData, UpdateCollectionData } from "@/lib/validations/collections";
 import type {
+  CollectionMeta,
   CollectionOption,
   CollectionStats,
   CollectionSummary,
@@ -117,6 +118,23 @@ export async function createCollection(data: CreateCollectionData): Promise<Coll
     select: { id: true, name: true, description: true, isFavorite: true },
   });
   return { ...collection, itemCount: 0, types: [] };
+}
+
+// Updates one of the current user's collections; null if missing or not owned.
+export async function updateCollection(id: string, data: UpdateCollectionData): Promise<CollectionMeta | null> {
+  const { count } = await prisma.collection.updateMany({
+    where: { ...userScope, id },
+    data: { name: data.name, description: data.description },
+  });
+  if (count === 0) return null;
+  return { id, name: data.name, description: data.description };
+}
+
+// Deletes one of the current user's collections; whether a row was deleted.
+// Only its ItemCollection links cascade: the items themselves are kept.
+export async function deleteCollection(id: string): Promise<boolean> {
+  const { count } = await prisma.collection.deleteMany({ where: { ...userScope, id } });
+  return count > 0;
 }
 
 // The current user's collections for pickers, by name. Sorted here because Postgres orders
