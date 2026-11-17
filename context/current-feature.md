@@ -1,53 +1,12 @@
-# Current Feature: Collection Create
+# Current Feature
 
 ## Status
 
-In Progress
+Not Started
 
 ## Goals
 
-- **Top bar button:** add a "New Collection" button to `TopBar` (`src/components/dashboard/TopBar.tsx`) next to "New Item". It opens `NewCollectionDialog` (`src/components/collections/`, shadcn `Dialog`), following the `NewItemDialog` pattern. The form is remounted on each open so it always starts empty.
-- **Form (`NewCollectionForm`):**
-  - Name (required). Create stays disabled while the name is blank.
-  - Description (optional, `Textarea`).
-  - Controlled inputs with no form library. Reuse `ItemFormField` for the label, input and error.
-  - Errors show under each field.
-- **Validation:** `createCollectionSchema` in `src/lib/validations/collections.ts`:
-  - Name is trimmed and must not be empty.
-  - A blank description becomes `null`.
-  - Length limits: name 100, description 2,000 (`COLLECTION_FIELD_LIMITS`).
-  - Input and output types are exported.
-- **Server action:** `createCollection(data)` in `src/actions/collections.ts` (no API route).
-  - Calls `auth()` first.
-  - Parses the input with Zod and returns `{ success, data, error, fieldErrors }`, the same shape as the item actions. It uses `firstIssuePerField` / `firstIssueMessage`.
-  - Wraps the work in try/catch with a friendly error message.
-- **DB query:** `createCollection(data)` in `src/lib/db/collections.ts`, scoped to the current owner the same way items are created (`getCurrentItemOwnerId()` / `userScope`). It returns a `CollectionSummary`-like result. Data stays fetched by server components through `src/lib/db` functions.
-- **After save:**
-  - Show a "Collection created" toast.
-  - Close the dialog.
-  - Call `router.refresh()` so the dashboard's Recent Collections, the collection stats and the sidebar collections list show the new collection.
-- **Failure:** show an error toast and keep the dialog open with the field errors.
-- **Tests:** unit tests for `createCollectionSchema`, the `createCollection` action (`@/auth` and the DB module mocked) and the `createCollection` query (Prisma mocked).
-
 ## Notes
-
-- Follow the item-create patterns: `NewItemDialog` / `NewItemForm`, `createItem` in `src/actions/items.ts`, and `ItemMutationResult<T>`.
-- User scoping matches the rest of the app. Data is still scoped to the demo user via `userScope` until the dashboard and sidebar switch to `session.user.id`, so new collections show up next to the existing ones.
-- A new collection has no items. Check that `getRecentCollections` / `getSidebarCollections` still place it sensibly, since they order by item `lastUsedAt` and fall back to `updatedAt`. Its card needs a neutral border when it has no dominant type.
-- Out of scope:
-  - Adding items to collections.
-  - Editing or deleting collections.
-  - Favorite toggling.
-  - `defaultTypeId`.
-  - The `/collections` pages.
-  - Free-plan collection limits.
-- No migration (`Collection` already has `name` and `description`).
-- Check in the browser:
-  - Create a collection with and without a description.
-  - A blank name and a name that's too long both show errors.
-  - The toast shows, and the dashboard and sidebar update without a reload.
-
-  Then run `npm test` and `npm run build`.
 
 ## History
 
@@ -86,3 +45,4 @@ In Progress
 - **2026-11-17** — Card Quick Copy (completed, branch `feature/card-quick-copy`): `QuickCopyButton` (`src/components/items/`) on `ItemCard` (absolute, bottom-right; tags row padded) and `ImageCard` (end of the bottom row, after the date) copies an item without opening the drawer. `ItemSummary` has no content, so it loads the item on click via `fetchItemCopyText(id, origin)` (`src/lib/item-detail.ts`) and writes through a `ClipboardItem` with a pending blob (keeps user activation in Safari), falling back to `writeText`. Copies text content, the link URL, or the absolute file download link; toast on success, "Nothing to copy" for empty items; icon briefly turns into a check. Sits above `ItemDrawerTrigger` (`z-20`); on fine pointers it shows on card hover/focus, always visible on touch. Fixed the drawer Copy, which ran text content through `new URL()`: `getItemCopyText(item, origin?)` now only resolves file links against the origin. File list rows unchanged. 161 tests.
 - **2026-11-17** — Code Scan Quick Wins + Upload Rate Limit (completed, branch `fix/code-scan-quick-wins`): low-risk fixes from a code scan. Item fields have length limits in `src/lib/validations/items.ts` (`ITEM_FIELD_LIMITS`: title 200, description 2,000, content 100,000, language 50, url 2,048, at most 20 tags of 50 chars counted after dedupe), shown per field. `POST /api/upload` is rate limited per signed-in user (`upload` rule, 20 / 10 min → 429 with `Retry-After`, fails open like the others) and returns 411 when `Content-Length` is missing or invalid, so bodies are never buffered unchecked. `validateUpload` rejects file names over 255 UTF-8 bytes (`MAX_FILE_NAME_BYTES`; R2 metadata limit). `createItem` rejects a file key another item already uses (`isFileKeyInUse` in `src/lib/db/items.ts`), so deleting one item can't break another's file; no `@unique` migration yet. Security headers for all routes in `next.config.ts` (`X-Frame-Options: DENY`, `Referrer-Policy: strict-origin-when-cross-origin`, `nosniff`); the download route keeps its sandboxed CSP. Shared helpers: `errorResponse` (`src/lib/api-response.ts`) in all API routes, `hashPassword` / `verifyPassword` + `BCRYPT_ROUNDS` (`src/lib/password.ts`) in register, `auth.ts`, `account.ts` and `password-reset.ts`, `sortBySystemTypeOrder()` in `src/lib/constants/item-types.ts`. `itemFileUrl` moved from the server-only db module to `src/lib/items.ts`. Removed unused `src/lib/mock-data.ts`. Deferred: deleting abandoned uploads from R2, `X-Forwarded-For` trust, verify email via POST, lazy-loading the editors, SQL-side collection sorting, the refactors (shared item form fields, Zod field-error helper, editor frame, splitting `items/[type]/page.tsx`). 172 tests.
 - **2026-11-17** — Code Refactors (completed, branch `refactor/code-cleanup`): broke up duplicated and oversized code from the code scan, no behaviour change except the edit form's URL field now being `required` like the create form's. `ItemFields` (`src/components/items/`) renders Title, Description, Content (`CodeEditor` / `MarkdownEditor`), Language, URL and Tags per `editableItemFields`, with `itemFieldId`; `NewItemForm` (200 → 129 lines) and `ItemEditForm` (159 → 89) keep their own state as one `ItemFieldValues` object, submit logic, type picker / file upload and buttons. `firstIssuePerField(error, fields?)` and `firstIssueMessage(error)` (`src/lib/validations/errors.ts`) replace the per-form Zod error loops (`SignInForm`, `RegisterForm`, `ResetPasswordForm`, `ChangePasswordForm`, `ForgotPasswordForm`), `firstFieldErrors` in `src/actions/items.ts` (now `invalid<T>()`), and the repeated "Invalid input" fallbacks in the auth/profile actions and register route. `EditorFrame` holds the shared editor chrome (dark body, header, invalid ring, start slot, label, Copy); `MarkdownEditor` tabs became `ModeTabs`; `copyToClipboard(text)` (`src/lib/clipboard.ts`) toasts the result and is used by both editors and `ItemDrawerActions` (`QuickCopyButton` keeps its pending-blob path). `items/[type]/page.tsx` (191 → 64 lines) now uses `TypeItemList` / `TypeItemListSkeleton`, `ItemTypeHeader` and `FileList`, with `itemListLayout(typeName)` (`"files" | "gallery" | "cards"`) in `src/lib/constants/item-types.ts`. Auth actions share `AuthActionState<TData>` (old state type names kept as aliases) and a private `readEmail(formData)`. Note: running `npm run build` alongside `npm run dev` put the dev server into a reload loop; restart it afterwards. 178 tests.
+- **2026-11-17** — Collection Create (completed, branch `feature/collection-create`): "New Collection" outline button (`FolderPlus`; icon-only below `sm`, `aria-label` kept) in `TopBar` next to "New Item", opening `NewCollectionDialog` (`src/components/collections/`, shadcn `Dialog`) with `NewCollectionForm`, remounted on each open. Controlled Name (required; Create disabled while blank) and Description (`Textarea`) fields via `ItemFormField`, errors under each field. `createCollectionSchema` (`src/lib/validations/collections.ts`): trimmed non-empty name, blank description → null, `COLLECTION_FIELD_LIMITS` (name 100, description 2,000). Server action `createCollection(data)` (`src/actions/collections.ts`, no API route): `auth()`, Zod parse, `{ success, data, error, fieldErrors }` via `firstIssueMessage` / `firstIssuePerField`, try/catch with "Couldn't create the collection. Please try again.". Query `createCollection(data)` in `src/lib/db/collections.ts` creates it for `getCurrentItemOwnerId()` (still the demo user) and returns an empty `CollectionSummary` (0 items, no types). On success: "Collection created" toast, dialog closes, `router.refresh()` updates collection stats, Recent Collections (new collection first, since activity falls back to `updatedAt`; neutral border and gray sidebar dot when it has no items) and the sidebar list; failures keep the dialog open with field errors and an error toast. No migration. 186 tests.
