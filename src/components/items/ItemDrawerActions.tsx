@@ -22,10 +22,9 @@ export function ItemDrawerActions({ summary, detail, onEdit, onDeleted }: ItemDr
   const downloadUrl = detail?.contentType === "FILE" ? detail.fileUrl : null;
 
   async function handleCopy() {
-    if (!copyText) return;
+    if (!detail || !copyText) return;
     try {
-      // File items copy their download link, which is a path on this site.
-      await navigator.clipboard.writeText(new URL(copyText, window.location.origin).href);
+      await navigator.clipboard.writeText(getItemCopyText(detail, window.location.origin) ?? copyText);
       toast.success("Copied to clipboard");
     } catch {
       toast.error("Could not copy to clipboard");
