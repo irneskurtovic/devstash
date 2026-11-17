@@ -3,8 +3,7 @@ import { Pin, Star } from "lucide-react";
 import { ItemDrawerTrigger } from "@/components/items/ItemDrawerTrigger";
 import { QuickCopyButton } from "@/components/items/QuickCopyButton";
 import { Card, CardContent } from "@/components/ui/card";
-import { itemFileUrl } from "@/lib/db/items";
-import { formatItemDate } from "@/lib/items";
+import { formatItemDate, itemFileUrl } from "@/lib/items";
 import type { ItemSummary } from "@/types/item";
 
 interface ImageCardProps {

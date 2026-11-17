@@ -1,15 +1,13 @@
 import "server-only";
 
-import bcrypt from "bcryptjs";
-
 import { Prisma } from "@/generated/prisma/client";
 import { getAppUrl, sendPasswordResetEmail } from "@/lib/email";
+import { hashPassword } from "@/lib/password";
 import { prisma } from "@/lib/prisma";
 import { generateToken, hashToken, PASSWORD_RESET_PREFIX } from "@/lib/tokens";
 
 const TOKEN_TTL_MS = 60 * 60 * 1000;
 const RESEND_COOLDOWN_MS = 60 * 1000;
-const BCRYPT_ROUNDS = 12;
 
 export type ResetTokenStatus = "valid" | "invalid" | "expired";
 export type ResetPasswordResult = "reset" | "invalid" | "expired";
@@ -86,7 +84,7 @@ export async function resetPassword(token: string, password: string): Promise<Re
     return "invalid";
   }
 
-  const hashed = await bcrypt.hash(password, BCRYPT_ROUNDS);
+  const hashed = await hashPassword(password);
   // Deleting by token first means a concurrent second use fails the transaction instead of resetting twice.
   // Opening the link proves inbox access, so an unverified email becomes verified.
   try {

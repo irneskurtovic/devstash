@@ -14,7 +14,7 @@ vi.mock("@/lib/prisma", () => ({
   },
 }));
 
-const { createItem, deleteItem, getItemDetail, getItemFile, itemFileUrl, updateItem } = await import("@/lib/db/items");
+const { createItem, deleteItem, getItemDetail, getItemFile, isFileKeyInUse, updateItem } = await import("@/lib/db/items");
 const { DEMO_USER_EMAIL, userScope } = await import("@/lib/db/current-user");
 
 const createdAt = new Date("2026-01-15T10:00:00.000Z");
@@ -208,16 +208,22 @@ describe("getItemFile", () => {
 });
 
 describe("item file URLs", () => {
-  it("builds the download route path", () => {
-    expect(itemFileUrl("item_1")).toBe("/api/items/item_1/download");
-    expect(itemFileUrl("a/b")).toBe("/api/items/a%2Fb/download");
-  });
-
   it("exposes the download route instead of the R2 key", async () => {
     findFirst.mockResolvedValue({ ...row, contentType: "FILE", fileUrl: "users/user_1/key.pdf", fileName: "a.pdf", fileSize: 10 });
     const item = await getItemDetail("item_1");
     expect(item?.fileUrl).toBe("/api/items/item_1/download");
     expect(item?.fileSize).toBe(10);
+  });
+});
+
+describe("isFileKeyInUse", () => {
+  it("checks every item for the key", async () => {
+    findFirst.mockResolvedValue({ id: "item_1" });
+    await expect(isFileKeyInUse("users/user_1/key.pdf")).resolves.toBe(true);
+    expect(findFirst).toHaveBeenCalledWith({ where: { fileUrl: "users/user_1/key.pdf" }, select: { id: true } });
+
+    findFirst.mockResolvedValue(null);
+    await expect(isFileKeyInUse("users/user_1/other.pdf")).resolves.toBe(false);
   });
 });
 

@@ -22,6 +22,13 @@ export function itemTypeLabel(name: string): string {
 
 export type SystemItemType = (typeof SYSTEM_ITEM_TYPES)[number];
 
+const SYSTEM_TYPE_ORDER: readonly string[] = SYSTEM_ITEM_TYPES.map((type) => type.name);
+
+// A sorted copy of item types in the canonical SYSTEM_ITEM_TYPES order (snippet, prompt, …).
+export function sortBySystemTypeOrder<T extends { name: string }>(types: readonly T[]): T[] {
+  return [...types].sort((a, b) => SYSTEM_TYPE_ORDER.indexOf(a.name) - SYSTEM_TYPE_ORDER.indexOf(b.name));
+}
+
 // System item type for a /items route segment, e.g. "snippets" → snippet; undefined if unknown.
 export function systemItemTypeBySlug(slug: string): SystemItemType | undefined {
   return SYSTEM_ITEM_TYPES.find((type) => itemTypeSlug(type.name) === slug);

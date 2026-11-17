@@ -5,6 +5,7 @@ import {
   createItem as createItemRecord,
   deleteItem as deleteItemRecord,
   getCurrentItemOwnerId,
+  isFileKeyInUse,
   updateItem as updateItemRecord,
 } from "@/lib/db/items";
 import { deleteFile, getFileInfo } from "@/lib/r2";
@@ -18,6 +19,7 @@ vi.mock("@/lib/db/items", () => ({
   updateItem: vi.fn(),
   deleteItem: vi.fn(),
   getCurrentItemOwnerId: vi.fn(),
+  isFileKeyInUse: vi.fn(),
 }));
 vi.mock("@/lib/r2", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/r2")>()),
@@ -31,6 +33,7 @@ const mockUpdate = vi.mocked(updateItemRecord);
 const mockDelete = vi.mocked(deleteItemRecord);
 const mockCreate = vi.mocked(createItemRecord);
 const mockOwnerId = vi.mocked(getCurrentItemOwnerId);
+const mockKeyInUse = vi.mocked(isFileKeyInUse);
 const mockFileInfo = vi.mocked(getFileInfo);
 const mockDeleteFile = vi.mocked(deleteFile);
 const signedIn = () => mockAuth.mockResolvedValue({ user: { id: "user_1" }, expires: "" });
@@ -238,6 +241,21 @@ describe("createItem action", () => {
 
       mockFileInfo.mockResolvedValue({ fileName: "a.png", fileSize: 1, contentType: "image/png", itemType: "image" });
       expect((await createItem(fileItem)).success).toBe(false);
+      expect(mockCreate).not.toHaveBeenCalled();
+    });
+
+    it("rejects a key another item already uses", async () => {
+      signedIn();
+      mockOwnerId.mockResolvedValue("user_1");
+      mockKeyInUse.mockResolvedValueOnce(true);
+      const result = await createItem(fileItem);
+      expect(mockKeyInUse).toHaveBeenCalledWith(key);
+      expect(result).toMatchObject({
+        success: false,
+        error: "Upload not found. Please upload the file again.",
+        fieldErrors: { fileKey: "Upload not found. Please upload the file again." },
+      });
+      expect(mockFileInfo).not.toHaveBeenCalled();
       expect(mockCreate).not.toHaveBeenCalled();
     });
   });

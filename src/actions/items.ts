@@ -7,6 +7,7 @@ import {
   createItem as createItemRecord,
   deleteItem as deleteItemRecord,
   getCurrentItemOwnerId,
+  isFileKeyInUse,
   updateItem as updateItemRecord,
   type UploadedFile,
 } from "@/lib/db/items";
@@ -49,11 +50,12 @@ function firstFieldErrors<T>(error: z.ZodError<T>): FieldErrors<T> {
 
 const UPLOAD_MISSING = "Upload not found. Please upload the file again.";
 
-// Checks an uploaded R2 object belongs to the current user and was uploaded as this type.
-// Size and name come from R2, not the client.
+// Checks an uploaded R2 object belongs to the current user, was uploaded as this type and isn't
+// already used by another item. Size and name come from R2, not the client.
 async function resolveUploadedFile(typeName: string, key: string): Promise<UploadedFile | null> {
   const userId = await getCurrentItemOwnerId();
   if (!isOwnedFileKey(userId, key)) return null;
+  if (await isFileKeyInUse(key)) return null;
   const info = await getFileInfo(key);
   if (!info || info.itemType !== typeName) return null;
   return { key, fileName: info.fileName, fileSize: info.fileSize };

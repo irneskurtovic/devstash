@@ -89,6 +89,12 @@ export function uploadHint(typeName: UploadItemType): string {
   return `${extensions.join(", ")} up to ${formatFileSize(maxBytes)}`;
 }
 
+// Same limit as most file systems. The name is stored URI-encoded in R2 object metadata, which is
+// capped at about 2 KB, so this keeps even fully non-ASCII names well within it.
+export const MAX_FILE_NAME_BYTES = 255;
+
+const utf8 = new TextEncoder();
+
 interface UploadCandidate {
   name: string;
   size: number;
@@ -100,6 +106,9 @@ export function validateUpload(typeName: UploadItemType, file: UploadCandidate):
   const { maxBytes, mimeTypes } = UPLOAD_CONSTRAINTS[typeName];
   const label = typeName === "image" ? "Image" : "File";
 
+  if (utf8.encode(file.name).length > MAX_FILE_NAME_BYTES) {
+    return `${label} name is too long. Rename it to ${MAX_FILE_NAME_BYTES} characters or fewer and try again.`;
+  }
   if (!uploadContentType(typeName, file.name)) {
     return `${label} type not supported. Allowed: ${uploadHint(typeName)}.`;
   }

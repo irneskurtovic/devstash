@@ -1,17 +1,15 @@
 import { NextResponse } from "next/server";
 
 import { auth } from "@/auth";
+import { errorResponse } from "@/lib/api-response";
 import { getCurrentItemOwnerId } from "@/lib/db/items";
 import { UPLOAD_CONSTRAINTS, isUploadItemType, uploadContentType, validateUpload } from "@/lib/file-uploads";
 import { buildFileKey, putFile } from "@/lib/r2";
+import { rateLimit, rateLimitMessage, retryAfterSeconds } from "@/lib/rate-limit";
 import type { UploadResultData } from "@/types/upload";
 
 // Room for the multipart boundaries and the other form fields.
 const MULTIPART_OVERHEAD = 64 * 1024;
-
-function errorResponse(error: string, status: number) {
-  return NextResponse.json({ success: false, data: null, error }, { status });
-}
 
 // Stores a file or image in R2 under the current user's prefix. The returned key is then passed
 // to the createItem server action, which re-reads the object's size and name from R2.
@@ -19,8 +17,16 @@ export async function POST(request: Request) {
   const session = await auth();
   if (!session?.user?.id) return errorResponse("Unauthorized", 401);
 
-  const declaredLength = Number(request.headers.get("content-length") ?? 0);
-  if (declaredLength > UPLOAD_CONSTRAINTS.file.maxBytes + MULTIPART_OVERHEAD) {
+  const { success: allowed, reset } = await rateLimit("upload", session.user.id);
+  if (!allowed) {
+    return errorResponse(rateLimitMessage(reset), 429, { "Retry-After": String(retryAfterSeconds(reset)) });
+  }
+
+  // The size is checked before the body is read, so a missing length (e.g. a chunked body) is refused
+  // rather than buffered unchecked. Browsers always send it for FormData uploads.
+  const lengthHeader = request.headers.get("content-length");
+  if (!lengthHeader || !/^\d+$/.test(lengthHeader)) return errorResponse("Invalid upload.", 411);
+  if (Number(lengthHeader) > UPLOAD_CONSTRAINTS.file.maxBytes + MULTIPART_OVERHEAD) {
     return errorResponse("File is too large.", 413);
   }
 

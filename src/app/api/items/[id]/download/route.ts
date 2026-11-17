@@ -1,13 +1,8 @@
-import { NextResponse } from "next/server";
-
 import { auth } from "@/auth";
+import { errorResponse } from "@/lib/api-response";
 import { getItemFile } from "@/lib/db/items";
 import { contentDisposition } from "@/lib/file-uploads";
 import { getFile } from "@/lib/r2";
-
-function errorResponse(error: string, status: number) {
-  return NextResponse.json({ success: false, data: null, error }, { status });
-}
 
 // Streams an item's file from R2 through the app (same origin, so no bucket CORS setup).
 // ?inline=1 lets image items display in an <img>; everything else downloads as an attachment.
