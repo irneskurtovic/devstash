@@ -3,10 +3,13 @@ import { describe, expect, it } from "vitest";
 import {
   CREATABLE_ITEM_TYPES,
   editableItemFields,
+  isCreatableItemType,
   itemTypeLabel,
+  itemTypeSingularLabel,
   itemTypeSlug,
   SYSTEM_ITEM_TYPES,
   systemItemTypeBySlug,
+  usesCodeEditor,
 } from "./item-types";
 
 describe("item type helpers", () => {
@@ -54,5 +57,26 @@ describe("CREATABLE_ITEM_TYPES", () => {
   it("is exactly the free system types, in canonical order", () => {
     const freeTypes = SYSTEM_ITEM_TYPES.filter((type) => !type.proOnly).map((type) => type.name);
     expect([...CREATABLE_ITEM_TYPES]).toEqual(freeTypes);
+  });
+});
+
+describe("usesCodeEditor", () => {
+  it("is true only for snippets and commands", () => {
+    const codeTypes = SYSTEM_ITEM_TYPES.map((type) => type.name).filter(usesCodeEditor);
+    expect(codeTypes).toEqual(["snippet", "command"]);
+  });
+});
+
+describe("isCreatableItemType", () => {
+  it("accepts the creatable types and rejects file, image and unknown names", () => {
+    for (const name of CREATABLE_ITEM_TYPES) expect(isCreatableItemType(name)).toBe(true);
+    for (const name of ["file", "image", "widget", ""]) expect(isCreatableItemType(name)).toBe(false);
+  });
+});
+
+describe("itemTypeSingularLabel", () => {
+  it("capitalizes the type name", () => {
+    expect(itemTypeSingularLabel("snippet")).toBe("Snippet");
+    expect(itemTypeSingularLabel("link")).toBe("Link");
   });
 });

@@ -50,3 +50,20 @@ export function editableItemFields(typeName: string): EditableItemFields {
 export const CREATABLE_ITEM_TYPES = ["snippet", "prompt", "command", "note", "link"] as const;
 
 export type CreatableItemType = (typeof CREATABLE_ITEM_TYPES)[number];
+
+const CODE_EDITOR_TYPES: ReadonlySet<string> = new Set(["snippet", "command"]);
+
+// Types whose content is code, shown in the Monaco CodeEditor instead of plain text.
+export function usesCodeEditor(typeName: string): boolean {
+  return CODE_EDITOR_TYPES.has(typeName);
+}
+
+// True for types the New Item dialog can create.
+export function isCreatableItemType(name: string): name is CreatableItemType {
+  return (CREATABLE_ITEM_TYPES as readonly string[]).includes(name);
+}
+
+// Singular display label, e.g. "snippet" → "Snippet".
+export function itemTypeSingularLabel(name: string): string {
+  return `${name.charAt(0).toUpperCase()}${name.slice(1)}`;
+}

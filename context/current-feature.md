@@ -1,12 +1,33 @@
-# Current Feature
+# Current Feature: Code Editor
 
 ## Status
 
-Not Started
+In Progress
 
 ## Goals
 
+- `CodeEditor` client component (`src/components/items/CodeEditor.tsx`) built on Monaco (`@monaco-editor/react`) with a dark theme matching the app (`#09090b` / `#18181b` / `#27272a`)
+- Used for **snippets and commands only**, in all three places content appears:
+  - Item drawer view mode (`ItemDrawerContent`): read-only editor replaces the `<pre>` block
+  - Item drawer edit mode (`ItemEditForm`): editable editor replaces the Content `Textarea`
+  - New Item dialog (`NewItemForm`): editable editor replaces the Content `Textarea`
+- Notes and prompts keep the existing `Textarea` (edit/create) and `<pre>` block (view)
+- Editor header: macOS-style window dots (red / yellow / green) on the left; language label and a quick Copy button on the right (copy shows a toast, like the drawer's Copy)
+- Language label and syntax highlighting follow the item's `language` field (updates live while editing); common aliases mapped to Monaco ids (e.g. `ts` → typescript, `js` → javascript, `sh`/`bash`/`zsh` → shell, `py` → python, `yml` → yaml); unknown or empty → plaintext
+- Fluid height: grows with content up to a max of 400px, then scrolls; thin scrollbar styled to match the theme
+- Loading state while Monaco loads (skeleton of the same shape); no SSR (client only)
+- Unit test for the language-alias mapping utility (`src/lib/`)
+- Type-specific add button on each `/items/[type]` page header (e.g. "Add Snippet", in the type's color) that opens the New Item dialog with that type preselected (user can still switch types)
+  - `NewItemDialog` / `NewItemForm` accept an optional `defaultType`; the top bar "New Item" button keeps snippet as the default
+  - Only shown for creatable types; the Files and Images pages get no add button (uploads not built yet)
+  - Helpers `isCreatableItemType(name)` and `itemTypeSingularLabel(name)` in `src/lib/constants/item-types.ts`, unit tested
+
 ## Notes
+
+- Spec: `context/features/code-editor-spec.md`.
+- Which types use the editor is decided by a helper next to `editableItemFields` (snippet, command), not hardcoded in components.
+- `@monaco-editor/react` loads Monaco from the jsdelivr CDN by default; that is acceptable for now (no self-hosting).
+- No changes to validation, server actions or the database.
 
 ## History
 

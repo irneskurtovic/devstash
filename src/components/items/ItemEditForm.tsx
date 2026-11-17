@@ -7,11 +7,12 @@ import { toast } from "sonner";
 
 import { updateItem, type UpdateItemFieldErrors } from "@/actions/items";
 import { ItemDrawerMeta } from "@/components/items/ItemDrawerMeta";
+import { CodeEditor } from "@/components/items/CodeEditor";
 import { ItemFormField as Field } from "@/components/items/ItemFormField";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { editableItemFields } from "@/lib/constants/item-types";
+import { editableItemFields, usesCodeEditor } from "@/lib/constants/item-types";
 import { parseTags } from "@/lib/tags";
 import type { ItemDetail } from "@/types/item";
 
@@ -35,6 +36,7 @@ export function ItemEditForm({ item, onCancel, onSaved }: ItemEditFormProps) {
   const [url, setUrl] = useState(item.url ?? "");
 
   const fields = editableItemFields(item.type.name);
+  const codeEditor = usesCodeEditor(item.type.name);
   const fieldId = (name: string) => `${formId}-${name}`;
   const errorProps = (name: keyof UpdateItemFieldErrors) =>
     errors[name] ? { "aria-invalid": true, "aria-describedby": `${fieldId(name)}-error` } : {};
@@ -93,14 +95,24 @@ export function ItemEditForm({ item, onCancel, onSaved }: ItemEditFormProps) {
 
         {fields.content && (
           <Field id={fieldId("content")} label="Content" error={errors.content}>
-            <Textarea
-              id={fieldId("content")}
-              value={content}
-              onChange={(e) => setContent(e.target.value)}
-              spellCheck={false}
-              className="max-h-96 min-h-40 font-mono text-xs leading-relaxed md:text-xs"
-              {...errorProps("content")}
-            />
+            {codeEditor ? (
+              <CodeEditor
+                value={content}
+                onChange={setContent}
+                language={language}
+                ariaLabel="Content"
+                invalid={Boolean(errors.content)}
+              />
+            ) : (
+              <Textarea
+                id={fieldId("content")}
+                value={content}
+                onChange={(e) => setContent(e.target.value)}
+                spellCheck={false}
+                className="max-h-96 min-h-40 font-mono text-xs leading-relaxed md:text-xs"
+                {...errorProps("content")}
+              />
+            )}
           </Field>
         )}
 

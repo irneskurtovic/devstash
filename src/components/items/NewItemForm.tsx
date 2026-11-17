@@ -5,27 +5,29 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 
 import { createItem, type CreateItemFieldErrors } from "@/actions/items";
+import { CodeEditor } from "@/components/items/CodeEditor";
 import { ItemFormField as Field } from "@/components/items/ItemFormField";
 import { ItemTypePicker } from "@/components/items/ItemTypePicker";
 import { Button } from "@/components/ui/button";
 import { DialogFooter } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { editableItemFields, type CreatableItemType } from "@/lib/constants/item-types";
+import { editableItemFields, usesCodeEditor, type CreatableItemType } from "@/lib/constants/item-types";
 import { parseTags } from "@/lib/tags";
 
 interface NewItemFormProps {
+  defaultType: CreatableItemType;
   onCancel: () => void;
   onCreated: () => void;
 }
 
 // Create form for the New Item dialog: controlled inputs, saved through the createItem server action.
-export function NewItemForm({ onCancel, onCreated }: NewItemFormProps) {
+export function NewItemForm({ defaultType, onCancel, onCreated }: NewItemFormProps) {
   const router = useRouter();
   const formId = useId();
   const [isPending, startTransition] = useTransition();
   const [errors, setErrors] = useState<CreateItemFieldErrors>({});
-  const [typeName, setTypeName] = useState<CreatableItemType>("snippet");
+  const [typeName, setTypeName] = useState<CreatableItemType>(defaultType);
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [tags, setTags] = useState("");
@@ -34,6 +36,7 @@ export function NewItemForm({ onCancel, onCreated }: NewItemFormProps) {
   const [url, setUrl] = useState("");
 
   const fields = editableItemFields(typeName);
+  const codeEditor = usesCodeEditor(typeName);
   const fieldId = (name: string) => `${formId}-${name}`;
   const errorProps = (name: keyof CreateItemFieldErrors) =>
     errors[name] ? { "aria-invalid": true, "aria-describedby": `${fieldId(name)}-error` } : {};
@@ -91,14 +94,24 @@ export function NewItemForm({ onCancel, onCreated }: NewItemFormProps) {
 
       {fields.content && (
         <Field id={fieldId("content")} label="Content" error={errors.content}>
-          <Textarea
-            id={fieldId("content")}
-            value={content}
-            onChange={(e) => setContent(e.target.value)}
-            spellCheck={false}
-            className="max-h-72 min-h-32 font-mono text-xs leading-relaxed md:text-xs"
-            {...errorProps("content")}
-          />
+          {codeEditor ? (
+            <CodeEditor
+              value={content}
+              onChange={setContent}
+              language={language}
+              ariaLabel="Content"
+              invalid={Boolean(errors.content)}
+            />
+          ) : (
+            <Textarea
+              id={fieldId("content")}
+              value={content}
+              onChange={(e) => setContent(e.target.value)}
+              spellCheck={false}
+              className="max-h-72 min-h-32 font-mono text-xs leading-relaxed md:text-xs"
+              {...errorProps("content")}
+            />
+          )}
         </Field>
       )}
 
