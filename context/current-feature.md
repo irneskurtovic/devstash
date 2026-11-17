@@ -1,45 +1,12 @@
-# Code Scan Quick Wins + Upload Rate Limit
+# Current Feature
 
 ## Status
 
-In Progress
-
-Branch: `fix/code-scan-quick-wins`
+Not Started
 
 ## Goals
 
-Low-risk fixes from the 2026-11-17 code scan, plus upload rate limiting.
-
-1. **Item field length limits:** add `.max()` to the shared item fields in `src/lib/validations/items.ts`. Suggested limits:
-   - title 200
-   - description 2,000
-   - content 100,000
-   - language 50
-   - url 2,048
-   - tags: at most 20, each at most 50 characters
-
-   Error messages show under the fields as usual. Update the validation tests.
-2. **Require `Content-Length` on upload:** `POST /api/upload` returns 411 "Invalid upload." when the header is missing or not a number, so the body is never buffered unchecked. Read the file into memory once rather than copying it twice.
-3. **Security headers:** add `headers()` in `next.config.ts` for all routes:
-   - `X-Frame-Options: DENY`
-   - `Referrer-Policy: strict-origin-when-cross-origin`
-   - `X-Content-Type-Options: nosniff`
-
-   Keep the stricter headers the download route already sets.
-4. **Upload filename length:** `validateUpload` (`src/lib/file-uploads.ts`) rejects names over 255 characters with a clear message, since R2 metadata is limited to about 2 KB. Add a test.
-5. **Reject reused file keys:** `resolveUploadedFile` (`src/actions/items.ts`) returns the "Upload not found" error when an existing item already uses the key. Otherwise deleting one item would delete the file the other item uses. No migration (`@unique` on `Item.fileUrl` can come later).
-6. **Shared helpers (no behavior change):**
-   - `errorResponse` moves to `src/lib/api-response.ts` and is used by the register, upload, item and download routes.
-   - `BCRYPT_ROUNDS` + `hashPassword()` move to `src/lib/password.ts` and are used by register, `account.ts` and `password-reset.ts`.
-   - A `sortBySystemTypeOrder()` helper in `src/lib/constants/item-types.ts` replaces the duplicated `SYSTEM_TYPE_ORDER` sorts in `src/lib/db/items.ts` and `src/lib/db/profile.ts`.
-7. **Move `itemFileUrl`** out of the server-only `src/lib/db/items.ts` into `src/lib/items.ts`, and update its imports (`ImageCard`, `FileRow`, the db module).
-8. **Upload rate limiting:** add an `upload` rule to `RULES` in `src/lib/rate-limit.ts` (suggested 20 per 10 min). It is keyed by user id and checked in `POST /api/upload` after `auth()` and before the body is read. Over the limit it returns 429 with `Retry-After` and `rateLimitMessage`; `FileUpload` already shows the API error message. Like the other limits, it fails open when Upstash is not configured.
-
 ## Notes
-
-- Out of scope (from the same scan): deleting abandoned uploads from R2, `X-Forwarded-For` trust, verifying email via POST, loading the editors with `next/dynamic`, SQL-side collection sorting, the shared item fields component, and splitting `items/[type]/page.tsx`.
-- Add or update unit tests for the changed utilities and actions: validation limits, `validateUpload` filename length, `resolveUploadedFile` key reuse via `createItem`, `sortBySystemTypeOrder`, and `hashPassword`.
-- Check in the browser that uploads, item create/edit and sign-in still work. Then run `npm test` and `npm run build`.
 
 ## History
 
@@ -76,3 +43,4 @@ Low-risk fixes from the 2026-11-17 code scan, plus upload rate limiting.
 - **2026-11-17** — Image Gallery View (completed, branch `feature/image-gallery`): `/items/images` renders image items as `ImageCard`s (`src/components/items/`) in a gallery grid (1 column, 2 from `sm`, 3 from `lg`) with a matching skeleton; other types keep `ItemCard`. Thumbnails are 16:9 (`aspect-video`) with `object-cover`, lazy-loaded from the authenticated `/api/items/[id]/download?inline=1` route (`itemFileUrl`), with a thin divider above the title row (title, pin/favorite, date). Thumbnail zooms 5% over 300ms on hover and on keyboard focus (`group-has-focus-visible/card`). `ItemDrawerTrigger` now sits above card content (`z-10`) with an inset focus ring, so focus is visible on both card types (it was clipped by the card's `overflow-hidden`); `ItemCard` and `ImageCard` use `isolate` to contain it. Fixed `NewItemForm`: a title typed during an upload is no longer replaced by the file name (stale closure; now a functional update). Originals are served as thumbnails (no resizing yet); dashboard pinned/recent image items still use `ItemCard`. No DB changes. 151 tests.
 - **2026-11-17** — File List View (completed, branch `feature/file-list-view`): `/items/files` renders file items as a single-column list (`FileRow`, `src/components/items/`) inside a bordered container with row dividers, instead of grid cards; images keep the gallery and other types keep `ItemCard`. Each row shows a file icon picked by extension (`fileKind` in `src/lib/file-kinds.ts`: pdf, text, markdown, code, spreadsheet, config, image, other → Lucide `FileType`/`FileText`/`FileCode`/`FileSpreadsheet`/`FileCog`/`FileImage`/`File`), the file name (falls back to title) with pin/favorite markers, size (`formatFileSize`), upload date and a ghost download button. From `sm` the row is a Name / Size / Uploaded grid (`FILE_ROW_COLUMNS`) with a matching header row; on mobile size and date stack under the name. Rows highlight on hover; clicking opens the item drawer via `ItemDrawerTrigger` (now takes `className`, `rounded-none` for rows); the download link sits above the trigger (`z-20`), so it downloads from `/api/items/[id]/download` without opening the drawer (no JS stopPropagation needed). `ItemSummary` gained `fileName` / `fileSize` (moved from `ItemDetail`, added to `itemSummarySelect`). List-shaped loading skeleton. No migration. 155 tests.
 - **2026-11-17** — Card Quick Copy (completed, branch `feature/card-quick-copy`): `QuickCopyButton` (`src/components/items/`) on `ItemCard` (absolute, bottom-right; tags row padded) and `ImageCard` (end of the bottom row, after the date) copies an item without opening the drawer. `ItemSummary` has no content, so it loads the item on click via `fetchItemCopyText(id, origin)` (`src/lib/item-detail.ts`) and writes through a `ClipboardItem` with a pending blob (keeps user activation in Safari), falling back to `writeText`. Copies text content, the link URL, or the absolute file download link; toast on success, "Nothing to copy" for empty items; icon briefly turns into a check. Sits above `ItemDrawerTrigger` (`z-20`); on fine pointers it shows on card hover/focus, always visible on touch. Fixed the drawer Copy, which ran text content through `new URL()`: `getItemCopyText(item, origin?)` now only resolves file links against the origin. File list rows unchanged. 161 tests.
+- **2026-11-17** — Code Scan Quick Wins + Upload Rate Limit (completed, branch `fix/code-scan-quick-wins`): low-risk fixes from a code scan. Item fields have length limits in `src/lib/validations/items.ts` (`ITEM_FIELD_LIMITS`: title 200, description 2,000, content 100,000, language 50, url 2,048, at most 20 tags of 50 chars counted after dedupe), shown per field. `POST /api/upload` is rate limited per signed-in user (`upload` rule, 20 / 10 min → 429 with `Retry-After`, fails open like the others) and returns 411 when `Content-Length` is missing or invalid, so bodies are never buffered unchecked. `validateUpload` rejects file names over 255 UTF-8 bytes (`MAX_FILE_NAME_BYTES`; R2 metadata limit). `createItem` rejects a file key another item already uses (`isFileKeyInUse` in `src/lib/db/items.ts`), so deleting one item can't break another's file; no `@unique` migration yet. Security headers for all routes in `next.config.ts` (`X-Frame-Options: DENY`, `Referrer-Policy: strict-origin-when-cross-origin`, `nosniff`); the download route keeps its sandboxed CSP. Shared helpers: `errorResponse` (`src/lib/api-response.ts`) in all API routes, `hashPassword` / `verifyPassword` + `BCRYPT_ROUNDS` (`src/lib/password.ts`) in register, `auth.ts`, `account.ts` and `password-reset.ts`, `sortBySystemTypeOrder()` in `src/lib/constants/item-types.ts`. `itemFileUrl` moved from the server-only db module to `src/lib/items.ts`. Removed unused `src/lib/mock-data.ts`. Deferred: deleting abandoned uploads from R2, `X-Forwarded-For` trust, verify email via POST, lazy-loading the editors, SQL-side collection sorting, the refactors (shared item form fields, Zod field-error helper, editor frame, splitting `items/[type]/page.tsx`). 172 tests.
