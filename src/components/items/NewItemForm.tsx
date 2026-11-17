@@ -8,6 +8,7 @@ import { createItem, type CreateItemFieldErrors } from "@/actions/items";
 import { CodeEditor } from "@/components/items/CodeEditor";
 import { ItemFormField as Field } from "@/components/items/ItemFormField";
 import { ItemTypePicker } from "@/components/items/ItemTypePicker";
+import { MarkdownEditor } from "@/components/items/MarkdownEditor";
 import { Button } from "@/components/ui/button";
 import { DialogFooter } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -103,13 +104,12 @@ export function NewItemForm({ defaultType, onCancel, onCreated }: NewItemFormPro
               invalid={Boolean(errors.content)}
             />
           ) : (
-            <Textarea
+            <MarkdownEditor
               id={fieldId("content")}
               value={content}
-              onChange={(e) => setContent(e.target.value)}
-              spellCheck={false}
-              className="max-h-72 min-h-32 font-mono text-xs leading-relaxed md:text-xs"
-              {...errorProps("content")}
+              onChange={setContent}
+              invalid={Boolean(errors.content)}
+              describedBy={errors.content ? `${fieldId("content")}-error` : undefined}
             />
           )}
         </Field>

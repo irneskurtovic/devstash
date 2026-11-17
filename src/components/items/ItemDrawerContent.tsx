@@ -1,6 +1,7 @@
 import { CodeEditor } from "@/components/items/CodeEditor";
+import { MarkdownEditor } from "@/components/items/MarkdownEditor";
 import { Skeleton } from "@/components/ui/skeleton";
-import { usesCodeEditor } from "@/lib/constants/item-types";
+import { usesCodeEditor, usesMarkdownEditor } from "@/lib/constants/item-types";
 import type { ItemDetail } from "@/types/item";
 
 interface ItemDrawerContentProps {
@@ -50,6 +51,15 @@ export function ItemDrawerContent({ detail, error }: ItemDrawerContentProps) {
       <section className="space-y-2">
         <h3 className="text-sm font-medium text-muted-foreground">Content</h3>
         <CodeEditor value={detail.content} language={detail.language} readOnly ariaLabel="Content" />
+      </section>
+    );
+  }
+
+  if (usesMarkdownEditor(detail.type.name)) {
+    return (
+      <section className="space-y-2">
+        <h3 className="text-sm font-medium text-muted-foreground">Content</h3>
+        <MarkdownEditor value={detail.content} readOnly />
       </section>
     );
   }

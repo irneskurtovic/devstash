@@ -10,6 +10,7 @@ import {
   SYSTEM_ITEM_TYPES,
   systemItemTypeBySlug,
   usesCodeEditor,
+  usesMarkdownEditor,
 } from "./item-types";
 
 describe("item type helpers", () => {
@@ -64,6 +65,19 @@ describe("usesCodeEditor", () => {
   it("is true only for snippets and commands", () => {
     const codeTypes = SYSTEM_ITEM_TYPES.map((type) => type.name).filter(usesCodeEditor);
     expect(codeTypes).toEqual(["snippet", "command"]);
+  });
+});
+
+describe("usesMarkdownEditor", () => {
+  it("is true only for prompts and notes", () => {
+    const markdownTypes = SYSTEM_ITEM_TYPES.map((type) => type.name).filter(usesMarkdownEditor);
+    expect(markdownTypes).toEqual(["prompt", "note"]);
+  });
+
+  it("never overlaps with the code editor types", () => {
+    for (const { name } of SYSTEM_ITEM_TYPES) {
+      expect(usesMarkdownEditor(name) && usesCodeEditor(name)).toBe(false);
+    }
   });
 });
 
