@@ -6,8 +6,9 @@ import { Check, X } from "lucide-react";
 import { toast } from "sonner";
 
 import { updateItem, type UpdateItemFieldErrors } from "@/actions/items";
+import { ItemCollectionsField } from "@/components/collections/ItemCollectionsField";
 import { ItemDrawerMeta } from "@/components/items/ItemDrawerMeta";
-import { ItemFields, type ItemFieldName, type ItemFieldValues } from "@/components/items/ItemFields";
+import { ItemFields, itemFieldId, type ItemFieldName, type ItemFieldValues } from "@/components/items/ItemFields";
 import { Button } from "@/components/ui/button";
 import { editableItemFields } from "@/lib/constants/item-types";
 import { parseTags } from "@/lib/tags";
@@ -37,6 +38,7 @@ export function ItemEditForm({ item, onCancel, onSaved }: ItemEditFormProps) {
   const [isPending, startTransition] = useTransition();
   const [errors, setErrors] = useState<UpdateItemFieldErrors>({});
   const [values, setValues] = useState(() => initialValues(item));
+  const [collections, setCollections] = useState(item.collections);
 
   const fields = editableItemFields(item.type.name);
 
@@ -54,6 +56,7 @@ export function ItemEditForm({ item, onCancel, onSaved }: ItemEditFormProps) {
         content: fields.content ? values.content : null,
         language: fields.language ? values.language : null,
         url: fields.url ? values.url : null,
+        collectionIds: collections.map(({ id }) => id),
       });
 
       if (!result.success || !result.data) {
@@ -83,7 +86,14 @@ export function ItemEditForm({ item, onCancel, onSaved }: ItemEditFormProps) {
 
       <div className="flex-1 space-y-5 overflow-y-auto px-4 py-6">
         <ItemFields typeName={item.type.name} values={values} onChange={handleChange} errors={errors} formId={formId} />
-        <ItemDrawerMeta createdAt={item.createdAt} detail={item} error={null} />
+        <ItemCollectionsField
+          id={itemFieldId(formId, "collectionIds")}
+          value={collections}
+          onChange={setCollections}
+          error={errors.collectionIds}
+          disabled={isPending}
+        />
+        <ItemDrawerMeta createdAt={item.createdAt} detail={item} error={null} showCollections={false} />
       </div>
     </form>
   );

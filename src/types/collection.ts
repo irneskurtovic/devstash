@@ -1,3 +1,4 @@
+import type { ItemCollectionRef } from "@/types/item";
 import type { ItemTypeSummary } from "@/types/item-type";
 
 export interface CollectionSummary {
@@ -20,3 +21,6 @@ export interface SidebarCollections {
   // Most recently used non-favorite collections.
   recent: CollectionSummary[];
 }
+
+// A collection as a choice in the item form's collection picker.
+export type CollectionOption = ItemCollectionRef;

@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { auth } from "@/auth";
+import { ownsCollections } from "@/lib/db/collections";
 import {
   createItem as createItemRecord,
   deleteItem as deleteItemRecord,
@@ -21,6 +22,7 @@ vi.mock("@/lib/db/items", () => ({
   getCurrentItemOwnerId: vi.fn(),
   isFileKeyInUse: vi.fn(),
 }));
+vi.mock("@/lib/db/collections", () => ({ ownsCollections: vi.fn() }));
 vi.mock("@/lib/r2", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/r2")>()),
   getFileInfo: vi.fn(),
@@ -36,6 +38,7 @@ const mockOwnerId = vi.mocked(getCurrentItemOwnerId);
 const mockKeyInUse = vi.mocked(isFileKeyInUse);
 const mockFileInfo = vi.mocked(getFileInfo);
 const mockDeleteFile = vi.mocked(deleteFile);
+const mockOwnsCollections = vi.mocked(ownsCollections);
 const signedIn = () => mockAuth.mockResolvedValue({ user: { id: "user_1" }, expires: "" });
 
 const input = { title: " New title ", description: "", tags: ["react", "hooks"], content: "code", language: "ts", url: null };
@@ -81,8 +84,39 @@ describe("updateItem action", () => {
       content: "code",
       language: "ts",
       url: null,
+      collectionIds: [],
     });
     expect(result).toEqual({ success: true, data: updated, error: null });
+  });
+
+  it("saves chosen collections the user owns", async () => {
+    signedIn();
+    mockOwnerId.mockResolvedValue("user_1");
+    mockOwnsCollections.mockResolvedValue(true);
+    mockUpdate.mockResolvedValue(updated);
+    await updateItem("item_1", { ...input, collectionIds: ["col_1", "col_1", "col_2"] });
+    expect(mockOwnsCollections).toHaveBeenCalledWith("user_1", ["col_1", "col_2"]);
+    expect(mockUpdate.mock.calls[0][1].collectionIds).toEqual(["col_1", "col_2"]);
+  });
+
+  it("rejects collections that are unknown or not owned without saving", async () => {
+    signedIn();
+    mockOwnerId.mockResolvedValue("user_1");
+    mockOwnsCollections.mockResolvedValue(false);
+    const result = await updateItem("item_1", { ...input, collectionIds: ["other_users_col"] });
+    expect(result).toMatchObject({
+      success: false,
+      error: "One or more collections could not be found.",
+      fieldErrors: { collectionIds: "One or more collections could not be found." },
+    });
+    expect(mockUpdate).not.toHaveBeenCalled();
+  });
+
+  it("skips the ownership check when no collections are chosen", async () => {
+    signedIn();
+    mockUpdate.mockResolvedValue(updated);
+    await updateItem("item_1", input);
+    expect(mockOwnsCollections).not.toHaveBeenCalled();
   });
 
   it("returns not found when the item is missing or not owned", async () => {
@@ -194,8 +228,28 @@ describe("createItem action", () => {
       language: "ts",
       url: null,
       fileKey: null,
+      collectionIds: [],
     }, undefined);
     expect(result).toEqual({ success: true, data: updated, error: null });
+  });
+
+  it("links the new item to collections the user owns", async () => {
+    signedIn();
+    mockOwnerId.mockResolvedValue("user_1");
+    mockOwnsCollections.mockResolvedValue(true);
+    mockCreate.mockResolvedValue(updated);
+    await createItem({ ...newItem, collectionIds: ["col_1"] });
+    expect(mockOwnsCollections).toHaveBeenCalledWith("user_1", ["col_1"]);
+    expect(mockCreate.mock.calls[0][0].collectionIds).toEqual(["col_1"]);
+  });
+
+  it("rejects collections that are unknown or not owned without creating", async () => {
+    signedIn();
+    mockOwnerId.mockResolvedValue("user_1");
+    mockOwnsCollections.mockResolvedValue(false);
+    const result = await createItem({ ...newItem, collectionIds: ["other_users_col"] });
+    expect(result.fieldErrors).toEqual({ collectionIds: "One or more collections could not be found." });
+    expect(mockCreate).not.toHaveBeenCalled();
   });
 
   describe("file and image items", () => {

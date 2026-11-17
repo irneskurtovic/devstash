@@ -1,10 +1,13 @@
 "use server";
 
 import { auth } from "@/auth";
-import { createCollection as createCollectionRecord } from "@/lib/db/collections";
+import {
+  createCollection as createCollectionRecord,
+  getCollectionOptions as getCollectionOptionsRecord,
+} from "@/lib/db/collections";
 import { firstIssueMessage, firstIssuePerField } from "@/lib/validations/errors";
 import { createCollectionSchema, type CreateCollectionInput } from "@/lib/validations/collections";
-import type { CollectionSummary } from "@/types/collection";
+import type { CollectionOption, CollectionSummary } from "@/types/collection";
 
 export type CreateCollectionFieldErrors = Partial<Record<keyof CreateCollectionInput, string>>;
 
@@ -37,5 +40,25 @@ export async function createCollection(data: CreateCollectionInput): Promise<Cre
   } catch (error) {
     console.error("Creating collection failed", error);
     return failure("Couldn't create the collection. Please try again.");
+  }
+}
+
+export interface CollectionOptionsResult {
+  success: boolean;
+  data: CollectionOption[] | null;
+  error: string | null;
+}
+
+// The current user's collections, by name, for the item form's collection picker.
+export async function getCollectionOptions(): Promise<CollectionOptionsResult> {
+  const session = await auth();
+  if (!session?.user?.id) return { success: false, data: null, error: "You're not signed in." };
+
+  try {
+    const collections = await getCollectionOptionsRecord();
+    return { success: true, data: collections, error: null };
+  } catch (error) {
+    console.error("Loading collections failed", error);
+    return { success: false, data: null, error: "Couldn't load your collections." };
   }
 }
