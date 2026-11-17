@@ -1,12 +1,25 @@
-# Current Feature
+# Current Feature: Settings Page
 
 ## Status
 
-Not Started
+In Progress
 
 ## Goals
 
+- New `/settings` page in the `(app)` route group (shares the sidebar layout), with "Settings · DevStash" metadata
+- `/settings` is protected: add `/settings/:path*` to the proxy matcher; the page also redirects to `/sign-in?callbackUrl=/settings` when there's no session (same pattern as `/profile`)
+- "Settings" link (Lucide `Settings` icon) in the sidebar user dropdown (`SidebarUser`), next to Profile
+- Move the Account section (Change password card, credentials users only, and Delete account card) from `/profile` to `/settings`
+- `/profile` keeps only the profile info and Usage stats; its skeleton is updated to match
+- Settings page has its own header and loading skeleton
+
 ## Notes
+
+- The spec says "forgot password", but the profile page has **Change password** (`ChangePasswordForm`); that's what moves. The forgot-password flow stays on `/sign-in`.
+- Reuse the existing components (`ChangePasswordForm`, `DeleteAccountDialog`) and actions (`src/actions/profile.ts`) unchanged; no new server logic or migration expected.
+- `hasPassword` comes from `getProfileUser(userId)` in `src/lib/db/profile.ts`; settings only needs that user lookup, not the stats.
+- Delete account still signs out to `/sign-in?deleted=1`.
+- Theme/export/billing settings from the project overview are out of scope.
 
 ## History
 

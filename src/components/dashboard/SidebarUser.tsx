@@ -2,7 +2,7 @@
 
 import { useTransition } from "react";
 import Link from "next/link";
-import { ChevronsUpDown, LogOut, User } from "lucide-react";
+import { ChevronsUpDown, LogOut, Settings, User } from "lucide-react";
 
 import { signOutUser } from "@/actions/auth";
 import { UserAvatar } from "@/components/shared/UserAvatar";
@@ -64,6 +64,10 @@ export function SidebarUser({ user }: SidebarUserProps) {
             <DropdownMenuItem render={<Link href="/profile" />} onClick={() => setOpenMobile(false)}>
               <User />
               Profile
+            </DropdownMenuItem>
+            <DropdownMenuItem render={<Link href="/settings" />} onClick={() => setOpenMobile(false)}>
+              <Settings />
+              Settings
             </DropdownMenuItem>
             <DropdownMenuItem
               variant="destructive"
