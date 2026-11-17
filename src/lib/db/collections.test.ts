@@ -3,22 +3,115 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const create = vi.fn();
 const findMany = vi.fn();
 const count = vi.fn();
+const findFirst = vi.fn();
 const findUniqueOrThrow = vi.fn();
+const itemFindMany = vi.fn();
 vi.mock("@/lib/prisma", () => ({
   prisma: {
-    collection: { create, findMany, count },
+    collection: { create, findMany, findFirst, count },
+    item: { findMany: itemFindMany },
     user: { findUniqueOrThrow },
   },
 }));
 
-const { createCollection, getCollectionOptions, ownsCollections } = await import("@/lib/db/collections");
+const { createCollection, getAllCollections, getCollectionOptions, getCollectionWithItems, ownsCollections } =
+  await import("@/lib/db/collections");
 const { DEMO_USER_EMAIL, userScope } = await import("@/lib/db/current-user");
 
 beforeEach(() => {
   create.mockReset();
   findMany.mockReset();
   count.mockReset();
+  findFirst.mockReset();
   findUniqueOrThrow.mockReset();
+  itemFindMany.mockReset();
+});
+
+const snippet = { id: "system_snippet", name: "snippet", icon: "Code", color: "#3b82f6" };
+const note = { id: "system_note", name: "note", icon: "StickyNote", color: "#fde047" };
+
+describe("getAllCollections", () => {
+  it("returns every collection by latest activity, with item counts and types ranked by use", async () => {
+    findMany.mockResolvedValue([
+      {
+        id: "col_old",
+        name: "Old",
+        description: null,
+        isFavorite: false,
+        updatedAt: new Date("2026-01-01T00:00:00Z"),
+        items: [],
+      },
+      {
+        id: "col_used",
+        name: "Used",
+        description: "Busy",
+        isFavorite: true,
+        updatedAt: new Date("2026-01-01T00:00:00Z"),
+        items: [
+          { item: { lastUsedAt: new Date("2026-03-01T00:00:00Z"), itemType: note } },
+          { item: { lastUsedAt: null, itemType: snippet } },
+          { item: { lastUsedAt: null, itemType: snippet } },
+        ],
+      },
+      {
+        id: "col_new",
+        name: "New",
+        description: null,
+        isFavorite: false,
+        updatedAt: new Date("2026-02-01T00:00:00Z"),
+        items: [],
+      },
+    ]);
+
+    const collections = await getAllCollections();
+
+    expect(findMany).toHaveBeenCalledWith(expect.objectContaining({ where: userScope }));
+    expect(collections.map((c) => c.id)).toEqual(["col_used", "col_new", "col_old"]);
+    expect(collections[0]).toEqual({
+      id: "col_used",
+      name: "Used",
+      description: "Busy",
+      isFavorite: true,
+      itemCount: 3,
+      types: [snippet, note],
+    });
+  });
+});
+
+describe("getCollectionWithItems", () => {
+  it("returns the owned collection with its items", async () => {
+    findFirst.mockResolvedValue({ id: "col_1", name: "React Patterns", description: null, isFavorite: false });
+    itemFindMany.mockResolvedValue([
+      {
+        id: "item_1",
+        title: "useAuth",
+        description: null,
+        isFavorite: false,
+        isPinned: true,
+        createdAt: new Date("2026-01-15T10:00:00Z"),
+        lastUsedAt: null,
+        fileName: null,
+        fileSize: null,
+        itemType: snippet,
+        tags: [{ tag: { name: "react" } }],
+      },
+    ]);
+
+    const collection = await getCollectionWithItems("col_1");
+
+    expect(findFirst).toHaveBeenCalledWith(expect.objectContaining({ where: { ...userScope, id: "col_1" } }));
+    expect(itemFindMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { ...userScope, collections: { some: { collectionId: "col_1" } } } }),
+    );
+    expect(collection).toMatchObject({ id: "col_1", name: "React Patterns", items: [{ id: "item_1", type: snippet, tags: ["react"] }] });
+  });
+
+  it("returns null without loading items when the collection is missing or not owned", async () => {
+    findFirst.mockResolvedValue(null);
+
+    await expect(getCollectionWithItems("other_users_col")).resolves.toBeNull();
+    expect(itemFindMany).not.toHaveBeenCalled();
+  });
 });
 
 describe("createCollection", () => {

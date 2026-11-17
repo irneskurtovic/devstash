@@ -5,9 +5,15 @@ import { cache } from "react";
 import { prisma } from "@/lib/prisma";
 import { userScope } from "@/lib/db/current-user";
 import { itemTypeSelect } from "@/lib/db/item-types";
-import { getCurrentItemOwnerId } from "@/lib/db/items";
+import { getCurrentItemOwnerId, getItemsInCollection } from "@/lib/db/items";
 import type { CreateCollectionData } from "@/lib/validations/collections";
-import type { CollectionOption, CollectionStats, CollectionSummary, SidebarCollections } from "@/types/collection";
+import type {
+  CollectionOption,
+  CollectionStats,
+  CollectionSummary,
+  CollectionWithItems,
+  SidebarCollections,
+} from "@/types/collection";
 import type { ItemTypeSummary } from "@/types/item-type";
 
 interface CollectionItemRow {
@@ -73,6 +79,22 @@ export async function getRecentCollections(limit: number): Promise<CollectionSum
   const collections = await getCollectionsByActivity();
   return collections.slice(0, limit);
 }
+
+// Every collection, most recently used first.
+export async function getAllCollections(): Promise<CollectionSummary[]> {
+  return getCollectionsByActivity();
+}
+
+// One of the user's collections with its items; null if missing or not owned.
+// Cached per request: the page's metadata and content both need it.
+export const getCollectionWithItems = cache(async (id: string): Promise<CollectionWithItems | null> => {
+  const collection = await prisma.collection.findFirst({
+    where: { ...userScope, id },
+    select: { id: true, name: true, description: true, isFavorite: true },
+  });
+  if (!collection) return null;
+  return { ...collection, items: await getItemsInCollection(collection.id) };
+});
 
 // Favorites plus the most recently used non-favorites, both ordered by activity.
 export async function getSidebarCollections(recentLimit: number): Promise<SidebarCollections> {

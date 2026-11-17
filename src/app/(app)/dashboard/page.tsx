@@ -2,7 +2,7 @@ import { Suspense } from "react";
 import { connection } from "next/server";
 import { Clock, Pin } from "lucide-react";
 
-import { CollectionCard } from "@/components/dashboard/CollectionCard";
+import { CollectionGrid, CollectionGridSkeleton } from "@/components/collections/CollectionGrid";
 import { DashboardSection } from "@/components/dashboard/DashboardSection";
 import { ItemCard } from "@/components/dashboard/ItemCard";
 import { StatsCards } from "@/components/dashboard/StatsCards";
@@ -47,23 +47,7 @@ async function RecentCollections() {
     return <p className="text-sm text-muted-foreground">No collections yet.</p>;
   }
 
-  return (
-    <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-      {collections.map((collection) => (
-        <CollectionCard key={collection.id} collection={collection} />
-      ))}
-    </div>
-  );
-}
-
-function CollectionsSkeleton() {
-  return (
-    <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-      {Array.from({ length: RECENT_COLLECTIONS_LIMIT }, (_, i) => (
-        <Skeleton key={i} className="h-36 rounded-xl" />
-      ))}
-    </div>
-  );
+  return <CollectionGrid collections={collections} />;
 }
 
 function ItemList({ items }: { items: ItemSummary[] }) {
@@ -125,7 +109,7 @@ export default function DashboardPage() {
       </Suspense>
 
       <DashboardSection title="Recent Collections" viewAllHref="/collections">
-        <Suspense fallback={<CollectionsSkeleton />}>
+        <Suspense fallback={<CollectionGridSkeleton count={RECENT_COLLECTIONS_LIMIT} />}>
           <RecentCollections />
         </Suspense>
       </DashboardSection>
