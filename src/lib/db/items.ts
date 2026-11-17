@@ -16,6 +16,8 @@ const itemSummarySelect = {
   isPinned: true,
   createdAt: true,
   lastUsedAt: true,
+  fileName: true,
+  fileSize: true,
   itemType: { select: itemTypeSelect },
   tags: { select: { tag: { select: { name: true } } }, orderBy: { tag: { name: "asc" } } },
 } satisfies Prisma.ItemSelect;
@@ -69,8 +71,6 @@ const itemDetailSelect = {
   language: true,
   url: true,
   fileUrl: true,
-  fileName: true,
-  fileSize: true,
   updatedAt: true,
   collections: {
     select: { collection: { select: { id: true, name: true } } },

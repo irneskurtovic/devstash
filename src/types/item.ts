@@ -11,6 +11,9 @@ export interface ItemSummary {
   type: ItemTypeSummary;
   // Tag names, alphabetical.
   tags: string[];
+  // Original name and size in bytes of a file/image item's upload; null for other types.
+  fileName: string | null;
+  fileSize: number | null;
 }
 
 export interface ItemStats {
@@ -38,9 +41,6 @@ export interface ItemDetail extends ItemSummary {
   url: string | null;
   // App URL that downloads the file (/api/items/<id>/download); the R2 key stays server-side.
   fileUrl: string | null;
-  fileName: string | null;
-  // Bytes.
-  fileSize: number | null;
   updatedAt: Date;
   collections: ItemCollectionRef[];
 }
