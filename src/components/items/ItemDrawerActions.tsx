@@ -2,10 +2,11 @@
 
 import { Copy, Download, Pencil, Pin, Star } from "lucide-react";
 
-import { setItemFavorite } from "@/actions/items";
+import { setItemFavorite, toggleItemPin } from "@/actions/items";
 import { DeleteItemDialog } from "@/components/items/DeleteItemDialog";
 import { Button } from "@/components/ui/button";
 import { useFavoriteToggle } from "@/hooks/use-favorite-toggle";
+import { useOptimisticToggle } from "@/hooks/use-optimistic-toggle";
 import { copyToClipboard } from "@/lib/clipboard";
 import { getItemCopyText } from "@/lib/item-detail";
 import { cn } from "@/lib/utils";
@@ -17,14 +18,33 @@ interface ItemDrawerActionsProps {
   onEdit: () => void;
   onDeleted: () => void;
   onFavoriteChange: (isFavorite: boolean) => void;
+  onPinChange: (isPinned: boolean) => void;
 }
 
-// Pin only displays state for now.
-export function ItemDrawerActions({ summary, detail, onEdit, onDeleted, onFavoriteChange }: ItemDrawerActionsProps) {
+const PIN_MESSAGES = {
+  on: "Item pinned",
+  off: "Item unpinned",
+  failed: "Couldn't update the pin. Please try again.",
+};
+
+export function ItemDrawerActions({
+  summary,
+  detail,
+  onEdit,
+  onDeleted,
+  onFavoriteChange,
+  onPinChange,
+}: ItemDrawerActionsProps) {
   const favorite = useFavoriteToggle({
     isFavorite: summary.isFavorite,
     save: (isFavorite) => setItemFavorite(summary.id, isFavorite),
     onSaved: onFavoriteChange,
+  });
+  const pin = useOptimisticToggle({
+    value: summary.isPinned,
+    save: (isPinned) => toggleItemPin(summary.id, isPinned),
+    onSaved: onPinChange,
+    messages: PIN_MESSAGES,
   });
   const copyText = detail ? getItemCopyText(detail) : null;
   const downloadUrl = detail?.contentType === "FILE" ? detail.fileUrl : null;
@@ -47,8 +67,8 @@ export function ItemDrawerActions({ summary, detail, onEdit, onDeleted, onFavori
         <Star className={cn(favorite.isFavorite && "fill-yellow-400")} />
         Favorite
       </Button>
-      <Button variant="ghost" size="sm" aria-pressed={summary.isPinned}>
-        <Pin className={cn(summary.isPinned && "fill-current")} />
+      <Button variant="ghost" size="sm" aria-pressed={pin.value} onClick={pin.toggle} disabled={pin.pending}>
+        <Pin className={cn(pin.value && "fill-current")} />
         Pin
       </Button>
       <Button variant="ghost" size="sm" onClick={handleCopy} disabled={!copyText}>

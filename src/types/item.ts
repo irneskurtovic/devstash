@@ -51,3 +51,10 @@ export type ItemDetailJson = Omit<ItemDetail, "createdAt" | "updatedAt" | "lastU
   updatedAt: string;
   lastUsedAt: string | null;
 };
+
+// Result of the pin toggle server action.
+export interface PinResult {
+  success: boolean;
+  data: { id: string; isPinned: boolean } | null;
+  error: string | null;
+}

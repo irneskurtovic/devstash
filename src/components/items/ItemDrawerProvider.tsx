@@ -58,10 +58,13 @@ export function ItemDrawerProvider({ children }: { children: React.ReactNode }) 
     setDetail(item);
   }, []);
 
-  const handleFavoriteChange = useCallback((isFavorite: boolean) => {
-    setSummary((current) => (current ? { ...current, isFavorite } : current));
-    setDetail((current) => (current ? { ...current, isFavorite } : current));
+  // Favorite / pin toggles patch both the card data and the full detail shown in the drawer.
+  const patchItem = useCallback((patch: Partial<Pick<ItemSummary, "isFavorite" | "isPinned">>) => {
+    setSummary((current) => (current ? { ...current, ...patch } : current));
+    setDetail((current) => (current ? { ...current, ...patch } : current));
   }, []);
+  const handleFavoriteChange = useCallback((isFavorite: boolean) => patchItem({ isFavorite }), [patchItem]);
+  const handlePinChange = useCallback((isPinned: boolean) => patchItem({ isPinned }), [patchItem]);
 
   const handleItemDeleted = useCallback(() => {
     handleOpenChange(false);
@@ -82,6 +85,7 @@ export function ItemDrawerProvider({ children }: { children: React.ReactNode }) 
         onItemUpdated={handleItemUpdated}
         onItemDeleted={handleItemDeleted}
         onFavoriteChange={handleFavoriteChange}
+        onPinChange={handlePinChange}
       />
     </ItemDrawerContext.Provider>
   );

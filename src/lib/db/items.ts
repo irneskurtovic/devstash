@@ -35,6 +35,12 @@ const recencyOrder = [
   { createdAt: "desc" },
 ] satisfies Prisma.ItemOrderByWithRelationInput[];
 
+// Listings show pinned items first, then the usual recency order.
+const listingOrder = [
+  { isPinned: "desc" },
+  ...recencyOrder,
+] satisfies Prisma.ItemOrderByWithRelationInput[];
+
 type ItemSummaryRow = Prisma.ItemGetPayload<{ select: typeof itemSummarySelect }>;
 
 function toItemSummary({ itemType, tags, ...item }: ItemSummaryRow): ItemSummary {
@@ -61,14 +67,14 @@ export async function getRecentItems(limit: number): Promise<ItemSummary[]> {
   return items.map(toItemSummary);
 }
 
-// One page of the user's items matching `where`, most recently used first. The count and page load
+// One page of the user's items matching `where`, pinned first, then most recently used. The count and page load
 // together; a page past the end is clamped to the last page (e.g. after deleting its only item).
 async function getItemPage(where: Prisma.ItemWhereInput, page: number): Promise<PaginatedResult<ItemSummary>> {
   const findPage = (n: number) =>
     prisma.item.findMany({
       where,
       select: itemSummarySelect,
-      orderBy: recencyOrder,
+      orderBy: listingOrder,
       skip: pageOffset(n, ITEMS_PER_PAGE),
       take: ITEMS_PER_PAGE,
     });
@@ -271,6 +277,12 @@ export async function updateItem(id: string, data: UpdateItemData): Promise<Item
 // Sets the favorite flag on one of the current user's items; whether a row was updated.
 export async function setItemFavorite(id: string, isFavorite: boolean): Promise<boolean> {
   const { count } = await prisma.item.updateMany({ where: { ...userScope, id }, data: { isFavorite } });
+  return count > 0;
+}
+
+// Sets the pinned flag on one of the current user's items; whether a row was updated.
+export async function setItemPinned(id: string, isPinned: boolean): Promise<boolean> {
+  const { count } = await prisma.item.updateMany({ where: { ...userScope, id }, data: { isPinned } });
   return count > 0;
 }
 

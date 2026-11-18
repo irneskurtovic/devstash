@@ -28,6 +28,7 @@ const {
   getSearchItems,
   isFileKeyInUse,
   setItemFavorite,
+  setItemPinned,
   updateItem,
 } = await import("@/lib/db/items");
 const { DEMO_USER_EMAIL, userScope } = await import("@/lib/db/current-user");
@@ -81,6 +82,19 @@ describe("getItemsByType", () => {
     expect(findMany).toHaveBeenCalledTimes(1);
     expect(findMany).toHaveBeenCalledWith(expect.objectContaining({ where, skip: PER_PAGE, take: PER_PAGE }));
     expect(result).toMatchObject({ total: 2 * PER_PAGE + 1, page: 2, pageCount: 3, items: [{ id: "item_1", tags: ["auth", "react"] }] });
+  });
+
+  it("lists pinned items first, then by recency", async () => {
+    count.mockResolvedValue(1);
+    findMany.mockResolvedValue([row]);
+
+    await getItemsByType("snippet", 1);
+
+    expect(findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        orderBy: [{ isPinned: "desc" }, { lastUsedAt: { sort: "desc", nulls: "last" } }, { createdAt: "desc" }],
+      }),
+    );
   });
 
   it("clamps a page past the end to the last page", async () => {
@@ -497,5 +511,18 @@ describe("setItemFavorite", () => {
   it("is false when the item is missing or not owned", async () => {
     updateMany.mockReset().mockResolvedValue({ count: 0 });
     await expect(setItemFavorite("other_users_item", false)).resolves.toBe(false);
+  });
+});
+
+describe("setItemPinned", () => {
+  it("sets the pin only on the current user's item", async () => {
+    updateMany.mockReset().mockResolvedValue({ count: 1 });
+    await expect(setItemPinned("item_1", true)).resolves.toBe(true);
+    expect(updateMany).toHaveBeenCalledWith({ where: { ...userScope, id: "item_1" }, data: { isPinned: true } });
+  });
+
+  it("is false when the item is missing or not owned", async () => {
+    updateMany.mockReset().mockResolvedValue({ count: 0 });
+    await expect(setItemPinned("other_users_item", false)).resolves.toBe(false);
   });
 });
