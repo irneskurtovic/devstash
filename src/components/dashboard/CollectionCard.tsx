@@ -24,8 +24,12 @@ export function CollectionCard({ collection }: CollectionCardProps) {
         aria-label={`Open ${collection.name}`}
         className="absolute inset-0 z-10 rounded-xl outline-none focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset"
       />
-      <CollectionActions collection={collection} variant="menu" className="absolute top-3 right-3 z-20" />
-      <CardHeader className="pr-12">
+      <CollectionActions
+        collection={collection}
+        variant="menu"
+        className="absolute top-3 right-3 z-20 pointer-coarse:top-1.5 pointer-coarse:right-1.5 pointer-coarse:size-11"
+      />
+      <CardHeader className="pr-12 pointer-coarse:pr-14">
         <CardTitle className="flex items-center gap-2">
           <span className="truncate">{collection.name}</span>
           {collection.isFavorite && (

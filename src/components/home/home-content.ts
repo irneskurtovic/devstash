@@ -17,6 +17,7 @@ export interface HomeLinkData {
 
 export const NAV_LINKS: HomeLinkData[] = [
   { label: "Features", href: "#features" },
+  { label: "AI", href: "#ai" },
   { label: "Pricing", href: "#pricing" },
 ];
 

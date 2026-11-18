@@ -5,9 +5,9 @@ export function PlanPriceDisplay({ price }: { price: PlanPrice }) {
     <>
       <p className="mt-4 mb-1.5 flex items-baseline gap-1" aria-live="polite">
         <span className="text-[46px] leading-none font-extrabold tracking-tighter">{price.amount}</span>
-        <span className="text-muted-foreground">{price.period}</span>
+        <span className="text-zinc-300">{price.period}</span>
       </p>
-      <p className="mb-6 text-sm text-zinc-500">{price.note}</p>
+      <p className="mb-6 text-sm text-zinc-400">{price.note}</p>
     </>
   );
 }

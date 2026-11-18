@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import type { Metadata } from "next";
 import { connection } from "next/server";
 import { Clock, Pin } from "lucide-react";
 
@@ -11,6 +12,8 @@ import { DASHBOARD_COLLECTIONS_LIMIT, DASHBOARD_RECENT_ITEMS_LIMIT } from "@/lib
 import { getCollectionStats, getRecentCollections } from "@/lib/db/collections";
 import { getItemStats, getPinnedItems, getRecentItems } from "@/lib/db/items";
 import type { ItemSummary } from "@/types/item";
+
+export const metadata: Metadata = { title: "Dashboard · DevStash" };
 
 const PINNED_ITEMS_LIMIT = 10;
 

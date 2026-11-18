@@ -52,7 +52,7 @@ export function DeleteItemDialog({ itemId, title, onDeleted }: DeleteItemDialogP
             variant="ghost"
             size="icon-sm"
             aria-label="Delete"
-            className="text-destructive hover:text-destructive"
+            className="text-destructive hover:text-destructive pointer-coarse:size-11"
           />
         }
       >

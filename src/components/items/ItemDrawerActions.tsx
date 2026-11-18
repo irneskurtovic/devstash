@@ -21,6 +21,9 @@ interface ItemDrawerActionsProps {
   onPinChange: (isPinned: boolean) => void;
 }
 
+// At least 44px tall on touch screens; compact with a mouse.
+const TOUCH_TARGET = "pointer-coarse:h-11";
+
 const PIN_MESSAGES = {
   on: "Item pinned",
   off: "Item unpinned",
@@ -62,27 +65,27 @@ export function ItemDrawerActions({
         aria-pressed={favorite.isFavorite}
         onClick={favorite.toggle}
         disabled={favorite.pending}
-        className={cn(favorite.isFavorite && "text-yellow-400 hover:text-yellow-400")}
+        className={cn(TOUCH_TARGET, favorite.isFavorite && "text-yellow-400 hover:text-yellow-400")}
       >
         <Star className={cn(favorite.isFavorite && "fill-yellow-400")} />
         Favorite
       </Button>
-      <Button variant="ghost" size="sm" aria-pressed={pin.value} onClick={pin.toggle} disabled={pin.pending}>
+      <Button variant="ghost" size="sm" className={TOUCH_TARGET} aria-pressed={pin.value} onClick={pin.toggle} disabled={pin.pending}>
         <Pin className={cn(pin.value && "fill-current")} />
         Pin
       </Button>
-      <Button variant="ghost" size="sm" onClick={handleCopy} disabled={!copyText}>
+      <Button variant="ghost" size="sm" className={TOUCH_TARGET} onClick={handleCopy} disabled={!copyText}>
         <Copy />
         Copy
       </Button>
       {downloadUrl && (
-        <Button variant="ghost" size="sm" render={<a href={downloadUrl} download={detail?.fileName ?? true} />} nativeButton={false}>
+        <Button variant="ghost" size="sm" className={TOUCH_TARGET} render={<a href={downloadUrl} download={detail?.fileName ?? true} />} nativeButton={false}>
           <Download />
           Download
         </Button>
       )}
       <div className="ml-auto flex items-center gap-1">
-        <Button variant="ghost" size="sm" onClick={onEdit} disabled={!detail}>
+        <Button variant="ghost" size="sm" className={TOUCH_TARGET} onClick={onEdit} disabled={!detail}>
           <Pencil />
           Edit
         </Button>

@@ -39,7 +39,7 @@ export function EditorFrame({
         className,
       )}
     >
-      <div className="flex h-9 items-center justify-between border-b bg-[#18181b] px-3">
+      <div className="flex h-9 items-center justify-between border-b bg-[#18181b] px-3 pointer-coarse:h-11">
         {start}
         <div className="flex items-center gap-1">
           <span className={cn("font-mono text-xs text-muted-foreground", labelClassName)}>{label}</span>
@@ -50,6 +50,7 @@ export function EditorFrame({
             onClick={() => void copyToClipboard(copyValue)}
             disabled={copyValue.length === 0}
             aria-label={copyLabel}
+            className="pointer-coarse:-mr-2 pointer-coarse:size-11"
           >
             <Copy />
           </Button>
