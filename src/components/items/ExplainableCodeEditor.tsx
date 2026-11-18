@@ -4,7 +4,7 @@ import { useId, useState, useTransition } from "react";
 import { Loader2, Sparkles } from "lucide-react";
 import { toast } from "sonner";
 
-import { explainCode } from "@/actions/ai";
+import { explainCode, explainDemoItem } from "@/actions/ai";
 import { useIsPro } from "@/components/billing/PlanProvider";
 import { CodeEditor } from "@/components/items/CodeEditor";
 import { MarkdownPreview } from "@/components/items/MarkdownPreview";
@@ -18,18 +18,20 @@ type Tab = (typeof TABS)[number];
 const FAILED = "Couldn't explain this code.";
 
 interface ExplainableCodeEditorProps {
+  itemId: string;
   typeName: string;
   title: string;
   language: string | null;
   value: string;
 }
 
-// Read-only code in the item drawer with a Pro "Explain" button. The explanation lives in state
-// (not saved), so switching Code/Explain tabs never re-requests; reopening the item starts fresh.
-export function ExplainableCodeEditor({ typeName, title, language, value }: ExplainableCodeEditorProps) {
+// Read-only code in the item drawer with an "Explain" button: for Pro users in the app, and for
+// everyone in the read-only demo (guest limits; the server reads the code itself). The explanation
+// lives in state (not saved), so switching Code/Explain tabs never re-requests; reopening starts fresh.
+export function ExplainableCodeEditor({ itemId, typeName, title, language, value }: ExplainableCodeEditorProps) {
   const isPro = useIsPro();
-  // AI is hidden in the read-only demo (guest Explain comes separately).
   const { readOnly } = useWorkspace();
+  const canExplain = readOnly || isPro;
   const baseId = useId();
   const [explanation, setExplanation] = useState<string | null>(null);
   const [tab, setTab] = useState<Tab>("code");
@@ -40,7 +42,9 @@ export function ExplainableCodeEditor({ typeName, title, language, value }: Expl
   function explain() {
     startTransition(async () => {
       try {
-        const result = await explainCode({ typeName, title, language, content: value });
+        const result = readOnly
+          ? await explainDemoItem(itemId)
+          : await explainCode({ typeName, title, language, content: value });
         if (!result.success || !result.data) {
           toast.error(result.error ?? FAILED);
           return;
@@ -54,7 +58,7 @@ export function ExplainableCodeEditor({ typeName, title, language, value }: Expl
   }
 
   const explainButton =
-    isPro && !readOnly && explanation === null ? (
+    canExplain && explanation === null ? (
       <Button
         type="button"
         variant="ghost"

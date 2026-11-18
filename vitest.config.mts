@@ -2,7 +2,7 @@ import { fileURLToPath } from "node:url";
 
 import { defineConfig } from "vitest/config";
 
-// Unit tests for server actions and utilities only (no component tests), so everything runs in Node.
+// Unit tests for server actions, utilities and API route handlers (no component tests), so everything runs in Node.
 export default defineConfig({
   resolve: {
     // `@/*` from tsconfig.json.

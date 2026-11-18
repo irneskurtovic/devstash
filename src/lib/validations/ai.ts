@@ -44,3 +44,5 @@ export const explainCodeSchema = z.object({
 
 // Callers pass the item's type name as-is; the schema rejects anything but snippet/command.
 export type ExplainCodeInput = Omit<z.input<typeof explainCodeSchema>, "typeName"> & { typeName: string };
+
+export type ExplainCodeData = z.output<typeof explainCodeSchema>;

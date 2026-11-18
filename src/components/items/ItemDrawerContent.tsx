@@ -79,6 +79,7 @@ export function ItemDrawerContent({ detail, error }: ItemDrawerContentProps) {
         <ExplainableCodeEditor
           // A new item or a saved edit starts without an explanation.
           key={`${detail.id}:${new Date(detail.updatedAt).getTime()}`}
+          itemId={detail.id}
           typeName={detail.type.name}
           title={detail.title}
           language={detail.language}
