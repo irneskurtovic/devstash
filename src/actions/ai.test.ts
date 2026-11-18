@@ -3,13 +3,19 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { auth } from "@/auth";
 import { getOpenAI } from "@/lib/ai/openai";
+import { getItemDetail } from "@/lib/db/items";
 import { isProUser } from "@/lib/db/plan";
 import { rateLimit, type RateLimitResult } from "@/lib/rate-limit";
+import { getDemoUserId } from "@/lib/workspace-user";
+import type { ItemDetail } from "@/types/item";
 
-import { explainCode, generateAutoTags, generateDescription } from "./ai";
+import { explainCode, explainDemoItem, generateAutoTags, generateDescription } from "./ai";
 
 vi.mock("@/auth", () => ({ auth: vi.fn() }));
 vi.mock("@/lib/db/plan", () => ({ isProUser: vi.fn() }));
+vi.mock("@/lib/db/items", () => ({ getItemDetail: vi.fn() }));
+vi.mock("@/lib/workspace-user", () => ({ getDemoUserId: vi.fn() }));
+vi.mock("next/headers", () => ({ headers: vi.fn(async () => new Headers({ "x-forwarded-for": "203.0.113.7, 10.0.0.1" })) }));
 vi.mock("@/lib/ai/openai", () => ({ AI_MODEL: "test-model", getOpenAI: vi.fn() }));
 vi.mock("@/lib/rate-limit", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/rate-limit")>()),
@@ -276,5 +282,149 @@ describe("explainCode", () => {
   it("maps OpenAI errors to friendly messages", async () => {
     mockCreate.mockRejectedValueOnce(new OpenAI.RateLimitError(429, undefined, "slow down", new Headers()));
     expect((await explainCode(code)).error).toBe("AI is busy right now. Please try again in a minute.");
+  });
+});
+
+describe("explainDemoItem", () => {
+  const mockDemoUserId = vi.mocked(getDemoUserId);
+  const mockItemDetail = vi.mocked(getItemDetail);
+  const demoItem = (overrides: Partial<ItemDetail> = {}) =>
+    ({
+      id: "item_1",
+      title: "Align reads",
+      language: "bash",
+      content: "bwa mem ref.fa reads.fq > out.sam",
+      type: { name: "command" },
+      ...overrides,
+    }) as ItemDetail;
+
+  beforeEach(() => {
+    mockAuth.mockResolvedValue(null);
+    mockDemoUserId.mockResolvedValue("demo_user");
+    mockItemDetail.mockResolvedValue(demoItem());
+    mockCreate.mockResolvedValue(reply("Aligns reads with **BWA-MEM**."));
+  });
+
+  it("explains a demo item's code from the database without a session or Pro", async () => {
+    const result = await explainDemoItem("item_1");
+
+    expect(result).toEqual({ success: true, data: "Aligns reads with **BWA-MEM**.", error: null });
+    expect(mockItemDetail).toHaveBeenCalledWith("demo_user", "item_1");
+    expect(mockIsPro).not.toHaveBeenCalled();
+    const request = mockCreate.mock.calls[0][0];
+    expect(request).toMatchObject({ reasoning: { effort: "low" }, store: false, max_output_tokens: 800 });
+    expect(request.input).toMatch(/^Explain this terminal command\./);
+    expect(request.input).toContain("<item_content>\nbwa mem ref.fa reads.fq > out.sam\n</item_content>");
+  });
+
+  it("checks the per-IP limit, the guest daily cap, then the global daily cap, failing closed", async () => {
+    await explainDemoItem("item_1");
+
+    expect(mockRateLimit).toHaveBeenCalledTimes(3);
+    expect(mockRateLimit).toHaveBeenNthCalledWith(1, "aiGuestHourly", "203.0.113.7", { failClosed: true });
+    expect(mockRateLimit).toHaveBeenNthCalledWith(2, "aiGuestDaily", "global", { failClosed: true });
+    expect(mockRateLimit).toHaveBeenNthCalledWith(3, "aiDaily", "global", { failClosed: true });
+  });
+
+  it("returns not found for missing, empty or non-demo ids before rate limiting", async () => {
+    const notFound = { success: false, error: "Item not found." };
+    expect(await explainDemoItem("  ")).toMatchObject(notFound);
+
+    mockItemDetail.mockResolvedValueOnce(null);
+    expect(await explainDemoItem("someone_elses_item")).toMatchObject(notFound);
+
+    mockDemoUserId.mockResolvedValueOnce(null);
+    expect(await explainDemoItem("item_1")).toMatchObject(notFound);
+
+    expect(mockRateLimit).not.toHaveBeenCalled();
+    expect(mockCreate).not.toHaveBeenCalled();
+  });
+
+  it("only explains non-empty snippets and commands", async () => {
+    mockItemDetail.mockResolvedValueOnce(demoItem({ type: { name: "note" } as ItemDetail["type"] }));
+    expect(await explainDemoItem("item_1")).toMatchObject({ success: false, error: "Only snippets and commands can be explained." });
+
+    mockItemDetail.mockResolvedValueOnce(demoItem({ content: null }));
+    expect(await explainDemoItem("item_1")).toMatchObject({ success: false, error: "There's no code to explain." });
+
+    expect(mockRateLimit).not.toHaveBeenCalled();
+  });
+
+  it("returns the per-IP limit message without using the daily caps", async () => {
+    mockRateLimit.mockResolvedValueOnce({ success: false, remaining: 0, reset: Date.now() + 60_000 });
+    expect(await explainDemoItem("item_1")).toMatchObject({ success: false, code: "rate_limited" });
+    expect(mockRateLimit).toHaveBeenCalledTimes(1);
+    expect(mockCreate).not.toHaveBeenCalled();
+  });
+
+  it("returns the guest daily cap message without using the global cap", async () => {
+    mockRateLimit.mockResolvedValueOnce(ok).mockResolvedValueOnce({ success: false, remaining: 0, reset: 0 });
+    const result = await explainDemoItem("item_1");
+    expect(result).toMatchObject({ success: false, code: "daily_limit" });
+    expect(result.error).toMatch(/demo AI limit/);
+    expect(mockRateLimit).toHaveBeenCalledTimes(2);
+    expect(mockCreate).not.toHaveBeenCalled();
+  });
+
+  it("returns the global daily cap message", async () => {
+    mockRateLimit.mockResolvedValueOnce(ok).mockResolvedValueOnce(ok).mockResolvedValueOnce({ success: false, remaining: 0, reset: 0 });
+    expect(await explainDemoItem("item_1")).toMatchObject({
+      success: false,
+      error: "Today's AI limit is used up. Try again tomorrow.",
+      code: "daily_limit",
+    });
+    expect(mockCreate).not.toHaveBeenCalled();
+  });
+
+  it("refuses when the limiter is unavailable", async () => {
+    mockRateLimit.mockResolvedValueOnce({ success: false, unavailable: true, remaining: 0, reset: 0 });
+    expect(await explainDemoItem("item_1")).toMatchObject({ success: false, code: "unavailable" });
+    expect(mockCreate).not.toHaveBeenCalled();
+  });
+
+  it("returns unavailable when loading the item fails", async () => {
+    mockItemDetail.mockRejectedValueOnce(new Error("db down"));
+    expect(await explainDemoItem("item_1")).toMatchObject({ success: false, code: "unavailable" });
+  });
+
+  it("maps OpenAI errors and empty replies", async () => {
+    mockCreate.mockRejectedValueOnce(new OpenAI.RateLimitError(429, undefined, "slow down", new Headers()));
+    expect((await explainDemoItem("item_1")).error).toBe("AI is busy right now. Please try again in a minute.");
+
+    mockCreate.mockResolvedValueOnce(reply(" "));
+    expect(await explainDemoItem("item_1")).toMatchObject({ success: false, error: "Couldn't explain this code." });
+  });
+});
+
+// Cost protection: every AI path counts against the shared global daily cap and stops there.
+describe("global daily AI cap", () => {
+  const demoItem = {
+    id: "item_1",
+    title: "List files",
+    language: "bash",
+    content: "ls -la",
+    type: { name: "command" },
+  } as ItemDetail;
+
+  const calls: [string, () => Promise<{ success: boolean; code?: string }>][] = [
+    ["generateAutoTags", () => generateAutoTags(input)],
+    ["generateDescription", () => generateDescription(input)],
+    ["explainCode", () => explainCode({ typeName: "command", title: "List files", language: "bash", content: "ls -la" })],
+    ["explainDemoItem", () => explainDemoItem("item_1")],
+  ];
+
+  beforeEach(() => {
+    vi.mocked(getDemoUserId).mockResolvedValue("demo_user");
+    vi.mocked(getItemDetail).mockResolvedValue(demoItem);
+    mockRateLimit.mockImplementation(async (name) =>
+      name === "aiDaily" ? { success: false, remaining: 0, reset: 0 } : ok,
+    );
+  });
+
+  it.each(calls)("%s checks aiDaily last, fails closed, and never calls OpenAI when it is used up", async (_name, call) => {
+    expect(await call()).toMatchObject({ success: false, code: "daily_limit" });
+    expect(mockRateLimit).toHaveBeenLastCalledWith("aiDaily", "global", { failClosed: true });
+    for (const [, , options] of mockRateLimit.mock.calls) expect(options).toEqual({ failClosed: true });
+    expect(mockCreate).not.toHaveBeenCalled();
   });
 });

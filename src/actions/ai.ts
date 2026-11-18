@@ -2,21 +2,26 @@
 
 import OpenAI from "openai";
 
+import { headers } from "next/headers";
+
 import { auth } from "@/auth";
 import { EXPLAIN_INSTRUCTIONS, formatExplainPrompt, parseExplanation } from "@/lib/ai/explain";
 import { AI_MODEL, getOpenAI } from "@/lib/ai/openai";
 import { SUMMARY_INSTRUCTIONS, formatSummaryPrompt, parseSummary } from "@/lib/ai/summary";
 import { TAG_INSTRUCTIONS, formatTagPrompt, parseTagSuggestions } from "@/lib/ai/tags";
 import { PLAN_MESSAGES } from "@/lib/constants/plan";
+import { getItemDetail } from "@/lib/db/items";
 import { isProUser } from "@/lib/db/plan";
-import { rateLimit, rateLimitMessage, type RateLimitName } from "@/lib/rate-limit";
+import { getClientIp, rateLimit, rateLimitMessage, type RateLimitName } from "@/lib/rate-limit";
 import { firstIssueMessage } from "@/lib/validations/errors";
+import { getDemoUserId } from "@/lib/workspace-user";
 import {
   aiDescriptionSchema,
   autoTagsSchema,
   explainCodeSchema,
   type AiDescriptionInput,
   type AutoTagsInput,
+  type ExplainCodeData,
   type ExplainCodeInput,
 } from "@/lib/validations/ai";
 import type { AiErrorCode, AiResult } from "@/types/ai";
@@ -29,22 +34,38 @@ const AI_MESSAGES = {
   noTags: "Couldn't generate tag suggestions for this item.",
   noDescription: "Couldn't generate a description for this item.",
   noExplanation: "Couldn't explain this code.",
+  guestDailyLimit: "Today's demo AI limit is used up. Sign up to use AI in your own workspace, or try again tomorrow.",
+  notFound: "Item not found.",
 } as const;
 
 function failure<T>(error: string, code?: AiErrorCode): AiResult<T> {
   return { success: false, data: null, error, code };
 }
 
-// Per-feature limit, then the shared daily cap (checked second, so hourly refusals don't use it up).
-async function checkAiRateLimits<T>(rule: RateLimitName, userId: string): Promise<AiResult<T> | null> {
-  const perUser = await rateLimit(rule, userId, { failClosed: true });
-  if (perUser.unavailable) return failure(AI_MESSAGES.unavailable, "unavailable");
-  if (!perUser.success) return failure(rateLimitMessage(perUser.reset), "rate_limited");
+interface LimitStep {
+  rule: RateLimitName;
+  key: string;
+  // Message for a daily cap; without it the refusal is a "try again in N minutes" rate limit.
+  dailyMessage?: string;
+}
 
-  const daily = await rateLimit("aiDaily", "global", { failClosed: true });
-  if (daily.unavailable) return failure(AI_MESSAGES.unavailable, "unavailable");
-  if (!daily.success) return failure(AI_MESSAGES.dailyLimit, "daily_limit");
+// Checks each limit in order and stops at the first refusal, so later (wider) caps aren't used up.
+async function checkLimits<T>(steps: LimitStep[]): Promise<AiResult<T> | null> {
+  for (const { rule, key, dailyMessage } of steps) {
+    const result = await rateLimit(rule, key, { failClosed: true });
+    if (result.unavailable) return failure(AI_MESSAGES.unavailable, "unavailable");
+    if (!result.success) {
+      return dailyMessage ? failure(dailyMessage, "daily_limit") : failure(rateLimitMessage(result.reset), "rate_limited");
+    }
+  }
   return null;
+}
+
+const GLOBAL_DAILY: LimitStep = { rule: "aiDaily", key: "global", dailyMessage: AI_MESSAGES.dailyLimit };
+
+// Per-feature limit, then the shared daily cap (checked second, so hourly refusals don't use it up).
+function checkAiRateLimits<T>(rule: RateLimitName, userId: string): Promise<AiResult<T> | null> {
+  return checkLimits<T>([{ rule, key: userId }, GLOBAL_DAILY]);
 }
 
 // Raw OpenAI errors are logged, never returned.
@@ -158,6 +179,45 @@ export async function explainCode(input: ExplainCodeInput): Promise<AiResult<str
   const limited = await checkAiRateLimits<string>("aiExplain", userId);
   if (limited) return limited;
 
+  return requestExplanation(parsed.data);
+}
+
+// Guest "Explain" in the public /demo. The code is read from the database (never sent by the browser)
+// and only demo-owned snippets/commands qualify. Limits: per IP, all guests per day, then the global cap.
+export async function explainDemoItem(itemId: string): Promise<AiResult<string>> {
+  if (typeof itemId !== "string" || !itemId.trim()) return failure(AI_MESSAGES.notFound);
+
+  let item;
+  try {
+    const demoUserId = await getDemoUserId();
+    item = demoUserId ? await getItemDetail(demoUserId, itemId) : null;
+  } catch (error) {
+    console.error("Loading the demo item for AI failed", error);
+    return failure(AI_MESSAGES.unavailable, "unavailable");
+  }
+  if (!item) return failure(AI_MESSAGES.notFound);
+
+  const parsed = explainCodeSchema.safeParse({
+    typeName: item.type.name,
+    title: item.title,
+    language: item.language,
+    content: item.content ?? "",
+  });
+  if (!parsed.success) return failure(firstIssueMessage(parsed.error));
+
+  const ip = getClientIp(await headers());
+  const limited = await checkLimits<string>([
+    { rule: "aiGuestHourly", key: ip },
+    { rule: "aiGuestDaily", key: "global", dailyMessage: AI_MESSAGES.guestDailyLimit },
+    GLOBAL_DAILY,
+  ]);
+  if (limited) return limited;
+
+  return requestExplanation(parsed.data);
+}
+
+// Shared OpenAI request for explainCode and explainDemoItem (input already validated).
+async function requestExplanation(code: ExplainCodeData): Promise<AiResult<string>> {
   try {
     const response = await getOpenAI().responses.create({
       model: AI_MODEL,
@@ -165,7 +225,7 @@ export async function explainCode(input: ExplainCodeInput): Promise<AiResult<str
       store: false,
       max_output_tokens: 800,
       instructions: EXPLAIN_INSTRUCTIONS,
-      input: formatExplainPrompt(parsed.data),
+      input: formatExplainPrompt(code),
     });
     if (response.status === "incomplete") {
       console.error("AI explanation response incomplete", response.incomplete_details);

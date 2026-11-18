@@ -1,12 +1,27 @@
-# Current Feature
+# Current Feature: Demo Guest AI
 
 ## Status
 
-Not Started
+In Progress
 
 ## Goals
 
+- Guests in `/demo` can use "Explain" on snippet and command items in the item drawer (read view), without signing in.
+- New server action `explainDemoItem(itemId)` loads the item's content from the database (never accepts code from the browser) and only works for demo-owned items of a code type (snippet, command); anything else → not found.
+- Limits, in order: small per-IP hourly limit, new `aiGuestDaily` 15/day shared by all guests, then the global `aiDaily` (40/day). All fail closed in production (`failClosed: true`), with the existing friendly messages.
+- Same OpenAI call, prompt and parsing as `explainCode` (shared helper, no duplicated request code); same `AiResult<string>` shape and error mapping.
+- In `/demo` only "Explain" is shown; Suggest Tags, Describe and any other AI feature stay hidden. Signed-in app behaviour unchanged (Pro users keep `explainCode`).
+- Explanation stays in component state only (not saved), same Code / Explain tabs as in the app.
+- Unit tests for `explainDemoItem`: non-demo / missing / non-code items rejected, content read from the DB, each limit's refusal, daily caps counted, OpenAI errors mapped.
+
 ## Notes
+
+- Step 5 of `context/features/portfolio-showcase-plan.md`, branch `feature/demo-guest-ai`; depends on step 4 (`/demo` showcase).
+- Existing pieces: `explainCode` / `checkAiRateLimits` / `aiErrorMessage` in `src/actions/ai.ts`; rules in `src/lib/rate-limit.ts` (`aiExplain` 10/h, `aiDaily` 40/d keyed `"global"`), `getClientIp`; `explain.ts` helpers (`formatExplainPrompt`, `parseExplanation`); `ExplainableCodeEditor` currently hides Explain in the demo workspace (`useWorkspace()`); `loadReadableItem` / `getDemoUserId` for demo item access.
+- Signed-in users browsing `/demo` count as guests there (decided: the demo is read-only regardless of session, so it always uses `explainDemoItem` and guest limits).
+- Implemented: rules `aiGuestHourly` (5/h per IP via `getClientIp`) and `aiGuestDaily` (15/day, key `"global"`); generic `checkLimits(steps)` in `src/actions/ai.ts` stops at the first refusal (later caps not used up), `checkAiRateLimits` wraps it; shared `requestExplanation(code)` used by `explainCode` and `explainDemoItem`; guest daily message "Today's demo AI limit is used up…". `ExplainableCodeEditor` takes `itemId` and shows Explain for everyone in the demo workspace. Verified as a guest in the browser (one real request on a command item).
+- Step 6 (`chore/ai-cost-protection`) folded in: a test runs all 4 AI paths (`generateAutoTags`, `generateDescription`, `explainCode`, `explainDemoItem`) and checks that each one checks `aiDaily` last, that every limit refuses requests if the limiter is unavailable, and that none calls OpenAI once the cap is used up. New `src/app/api/upload/route.test.ts` covers 401 signed out, 403 Free (before the rate limit), 429 with `Retry-After` keyed per user, 411 without Content-Length and 201 storing under `users/<userId>/`. That production-only refusal was already covered in `rate-limit.test.ts`. Upload limit and Pro checks unchanged.
+- No DB migration expected.
 
 ## History
 

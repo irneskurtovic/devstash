@@ -27,6 +27,9 @@ const RULES = {
   aiTags: { limit: 10, window: "1 h" },
   aiSummary: { limit: 30, window: "1 h" },
   aiExplain: { limit: 10, window: "1 h" },
+  // Guest "Explain" in the public /demo: per IP, then shared by all guests (keyed globally).
+  aiGuestHourly: { limit: 5, window: "1 h" },
+  aiGuestDaily: { limit: 15, window: "1 d" },
   // Shared by every AI feature and keyed globally, to stay under the OpenAI account's 50 requests/day.
   aiDaily: { limit: 40, window: "1 d" },
 } satisfies Record<string, RateLimitRule>;

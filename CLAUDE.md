@@ -21,7 +21,7 @@ Read the following to get the full context of the project:
 - `npm run dev` — start the dev server (http://localhost:3000)
 - `npm run build` — production build (also runs type checking)
 - `npm run start` — serve the production build
-- `npm test` — run unit tests once (Vitest; server actions and utilities only, see `context/coding-standards.md`)
+- `npm test` — run unit tests once (Vitest; server actions, utilities and API route handlers, see `context/coding-standards.md`)
 - `npm run test:watch` — run Vitest in watch mode
 - `npm run lint` — ESLint (flat config in `eslint.config.mjs`, extends `eslint-config-next` core-web-vitals + typescript)
 - `npm run db:generate` — generate the Prisma client into `src/generated/prisma` (also runs on `postinstall`)
