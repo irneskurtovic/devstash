@@ -43,7 +43,7 @@ function DrawerHeader({ summary, detail }: { summary: ItemSummary; detail: ItemD
   const { icon: Icon, textClass, bgClass } = getItemTypeStyle(summary.type.icon);
 
   return (
-    <SheetHeader className="flex-row items-start gap-3 pr-12">
+    <SheetHeader className="flex-row items-start gap-3 pr-12 pointer-coarse:pr-14">
       <div className={cn("flex size-10 shrink-0 items-center justify-center rounded-lg", bgClass)}>
         <Icon className={cn("size-5", textClass)} aria-hidden />
       </div>

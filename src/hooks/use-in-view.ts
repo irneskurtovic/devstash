@@ -4,11 +4,14 @@ import { useEffect, useRef, useState } from "react";
 
 const REDUCED_MOTION_QUERY = "(prefers-reduced-motion: reduce)";
 
-// True once the element has scrolled into view (and stays true). Pair the hidden state with
-// `motion-safe:` classes so reduced-motion users see the content right away.
+// `inView` is true once the element has scrolled into view (and stays true). `armed` is true when
+// the observer's first check found the element off screen; until then (server render, no JS, or an
+// element already visible on load, e.g. after a #hash jump) content should stay visible. Pair the
+// hidden state with `motion-safe:` classes so reduced-motion users see the content right away.
 export function useInView<T extends Element>(options: IntersectionObserverInit = {}) {
   const ref = useRef<T>(null);
   const [inView, setInView] = useState(false);
+  const [armed, setArmed] = useState(false);
   const { threshold = 0.15, rootMargin = "0px 0px -40px 0px" } = options;
 
   useEffect(() => {
@@ -17,7 +20,10 @@ export function useInView<T extends Element>(options: IntersectionObserverInit =
 
     const observer = new IntersectionObserver(
       ([entry]) => {
-        if (!entry?.isIntersecting) return;
+        if (!entry?.isIntersecting) {
+          setArmed(true);
+          return;
+        }
         setInView(true);
         observer.disconnect();
       },
@@ -27,7 +33,7 @@ export function useInView<T extends Element>(options: IntersectionObserverInit =
     return () => observer.disconnect();
   }, [threshold, rootMargin]);
 
-  return { ref, inView };
+  return { ref, inView, armed };
 }
 
 export function prefersReducedMotion(): boolean {

@@ -26,8 +26,13 @@ function PricingCard({ plan, price }: { plan: PricingPlan; price: ReactNode }) {
         )}
         <h3 className="text-xl font-bold tracking-tight">{plan.name}</h3>
         {price}
-        <Checklist items={plan.features} className="mb-7 flex-1" />
-        <HomeButton href={plan.cta.href} variant={plan.highlighted ? "primary" : "outline"} block>
+        <Checklist items={plan.features} className="mb-7" />
+        <HomeButton
+          href={plan.cta.href}
+          variant={plan.highlighted ? "primary" : "outline"}
+          block
+          className="mt-auto"
+        >
           {plan.cta.label}
         </HomeButton>
       </article>

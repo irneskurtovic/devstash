@@ -1,12 +1,25 @@
-# Current Feature
+# Current Feature: UI Review Fixes
 
 ## Status
 
-Not Started
+In Progress
 
 ## Goals
 
+- `/dashboard` browser tab title is "Dashboard · DevStash".
+- Homepage sections are visible without JS and when jumping to `#pricing` / `#features`: `Reveal` only applies the hidden fade-in state after the client has mounted (reduced motion still shows everything).
+- Small interactive controls are at least 44px tall on touch devices only (`pointer-coarse:`), unchanged on desktop: sidebar menu rows and toggle, collection card "Actions" (3-dot) buttons, the sidebar "View all collections" link, and the item drawer's Close, Copy, Favorite, Pin, Edit and Delete buttons.
+- Better contrast for small grey text in `HeroPanel` (panel labels) and `PricingSection` (plan taglines, "Billed monthly…" note, "/forever" / "/month" suffixes), e.g. zinc-400 or lighter.
+- Free pricing card's "Get started" button sits at the bottom of the card (`mt-auto`).
+- Homepage top nav includes an "AI" link (`#ai`), matching the footer.
+- `.playwright-mcp/` is listed in `.gitignore`.
+
 ## Notes
+
+- Branch: `fix/ui-review`.
+- Source: the UI review of the homepage and dashboard by the ui-reviewer agent (2026-11-18).
+- Out of scope: trust signals / social proof on the homepage, the Next.js dev indicator overlapping the sidebar footer, excluding pinned items from Recent Items.
+- Touch-target changes must not change desktop (fine pointer) sizes.
 
 ## History
 
