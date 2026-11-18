@@ -1,6 +1,7 @@
 "use client";
 
 import { useTransition } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Loader2, Sparkles, TriangleAlert } from "lucide-react";
 import { toast } from "sonner";
@@ -10,18 +11,12 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { MAX_COLLECTIONS, MAX_ITEMS } from "@/lib/constants/plan";
 import { cn } from "@/lib/utils";
-import type { DemoPlan } from "@/types/billing";
 
 interface BillingSettingsProps {
   isPro: boolean;
   itemCount: number;
   collectionCount: number;
 }
-
-const SUCCESS_MESSAGES: Record<DemoPlan, string> = {
-  pro: "Welcome to DevStash Pro!",
-  free: "Switched to Free",
-};
 
 function UsageLine({ count, limit, noun }: { count: number; limit: number; noun: string }) {
   const full = count >= limit;
@@ -39,21 +34,21 @@ function blockedNouns(itemCount: number, collectionCount: number): string | null
   return nouns.length > 0 ? nouns.join(" or ") : null;
 }
 
-// Current plan and usage, with the demo switch between Free and Pro (no real payments).
+// Current plan and usage. Free users go to /upgrade; Pro users can switch back to Free (demo, no real payments).
 export function BillingSettings({ isPro, itemCount, collectionCount }: BillingSettingsProps) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
   const blocked = blockedNouns(itemCount, collectionCount);
 
-  function switchPlan(plan: DemoPlan) {
+  function switchToFree() {
     startTransition(async () => {
       try {
-        const result = await setDemoPlan(plan);
+        const result = await setDemoPlan("free");
         if (!result.success) {
           toast.error(result.error ?? "Couldn't change your plan.");
           return;
         }
-        toast.success(SUCCESS_MESSAGES[plan]);
+        toast.success("Switched to Free");
         // Re-renders the server components, so the session, limits and locks pick up the new plan.
         router.refresh();
       } catch {
@@ -85,13 +80,13 @@ export function BillingSettings({ isPro, itemCount, collectionCount }: BillingSe
         </div>
 
         {isPro ? (
-          <Button variant="outline" onClick={() => switchPlan("free")} disabled={isPending}>
+          <Button variant="outline" onClick={switchToFree} disabled={isPending}>
             {isPending && <Loader2 className="animate-spin" aria-hidden />}
             Switch back to Free
           </Button>
         ) : (
-          <Button onClick={() => switchPlan("pro")} disabled={isPending}>
-            {isPending ? <Loader2 className="animate-spin" aria-hidden /> : <Sparkles aria-hidden />}
+          <Button render={<Link href="/upgrade" />} nativeButton={false}>
+            <Sparkles aria-hidden />
             Upgrade to Pro (demo)
           </Button>
         )}

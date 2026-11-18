@@ -6,6 +6,8 @@ import type { ClientPlan } from "@/types/billing";
 
 interface PlanContextValue {
   plan: ClientPlan;
+  // False until PlanSync has delivered the real plan.
+  loaded: boolean;
   setPlan: (plan: ClientPlan) => void;
 }
 
@@ -23,10 +25,18 @@ export function useIsPro(): boolean {
   return usePlan().isPro;
 }
 
+// Whether the real plan has streamed in yet, so plan-specific UI doesn't flash the Free default.
+export function usePlanLoaded(): boolean {
+  return useContext(PlanContext)?.loaded ?? false;
+}
+
 // PlanSync fills in the real plan once it streams in, so the layout doesn't wait on it.
 export function PlanProvider({ children }: { children: React.ReactNode }) {
-  const [plan, setPlan] = useState<ClientPlan>(INITIAL_PLAN);
-  const value = useMemo(() => ({ plan, setPlan }), [plan]);
+  const [plan, setPlanState] = useState<ClientPlan | null>(null);
+  const value = useMemo(
+    () => ({ plan: plan ?? INITIAL_PLAN, loaded: plan !== null, setPlan: setPlanState }),
+    [plan],
+  );
 
   return <PlanContext.Provider value={value}>{children}</PlanContext.Provider>;
 }

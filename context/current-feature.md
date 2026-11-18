@@ -1,12 +1,28 @@
-# Current Feature
+# Current Feature: Upgrade Page
 
 ## Status
 
-Not Started
+In Progress
 
 ## Goals
 
+- Free users see a subtle ghost "Upgrade" button in the app header (`TopBar`), styled quieter than the other nav buttons; Pro users don't see it
+- New `/upgrade` page in the `(app)` route group, protected by the proxy (signed-out users redirect to `/sign-in?callbackUrl=/upgrade`)
+- Free users see the plans much like the homepage pricing section: Free vs Pro feature lists, with a selectable Monthly ($8/mo) or Yearly ($72/yr) Pro option (visual only in demo mode)
+- "Upgrade to Pro (demo)" button calls the existing `setDemoPlan("pro")` action; disabled with a spinner while saving
+- On success: success toast, then redirect to `/dashboard` (refreshing so the header/plan state update); on failure: error toast, stay on the page
+- "Demo mode — no real payments" note shown on the page
+- Pro users opening `/upgrade` see "You're on Pro" with a link to `/settings` instead of the plans
+- Metadata title "Upgrade · DevStash"
+
 ## Notes
+
+- No Stripe packages, keys or API routes; reuse `setDemoPlan` in `src/actions/billing.ts` (no new server action needed).
+- Plan is read server-side on `/upgrade` (`isProUser`, from the DB, not the session) to choose between the plans view and "You're on Pro".
+- Header visibility uses the client plan state (`useIsPro()` from `PlanProvider`), which already updates after `router.refresh()`.
+- Reuse homepage pricing pieces where practical (`FREE_PLAN` / `PRO_PLAN` in `home-content.ts`, `Checklist`, `BillingPeriod` toggle) rather than duplicating feature lists.
+- Settings → Billing keeps its existing upgrade/downgrade controls.
+- Keep the header from overflowing at phone widths (see Mobile Overflow Fix): consider icon-only below `sm` with an `aria-label`.
 
 ## History
 
