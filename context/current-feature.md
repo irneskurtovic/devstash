@@ -1,12 +1,33 @@
-# Current Feature
+# Current Feature: Pro Plan (Demo Billing)
 
 ## Status
 
-Not Started
+In Progress
 
 ## Goals
 
+- **Database:** `User.isPro Boolean @default(false)` exists (via migration if missing).
+- **Usage limits** in `src/lib/usage.ts`: `MAX_ITEMS = 50`, `MAX_COLLECTIONS = 3`; `getUserUsage(userId, isPro)` returns item/collection counts plus `canCreateItem` / `canCreateCollection`; `canCreateItem(userId, isPro)` and `canCreateCollection(userId, isPro)`; Pro bypasses all limits. Unit tests in `src/lib/usage.test.ts` (under limit, exactly at limit, Pro bypass) with Prisma `count` mocked.
+- **Session:** `isPro: boolean` on `Session.user` and `isPro?: boolean` on `JWT` (`src/types/next-auth.d.ts`); `src/auth.ts` syncs `isPro` from the DB in the `jwt` callback and passes it to `session.user`.
+- **Server-side feature gates:**
+  - `createItem`: file/image types require Pro → "File and image uploads require Pro."; then `canCreateItem` → "You've reached the Free limit of 50 items. Upgrade to Pro for unlimited items."
+  - `createCollection`: `canCreateCollection` → "You've reached the Free limit of 3 collections. Upgrade to Pro for unlimited collections."
+  - `POST /api/upload`: after the auth check, read `isPro` from the DB and return 403 if not Pro.
+  - Users already over a limit keep their existing items/collections but can't create new ones.
+  - New Item dialog shows File and Image as locked for Free users with a short "Pro" label (no failing on submit).
+- **Demo plan switch:** server action `setDemoPlan(plan: "pro" | "free")` in `src/actions/billing.ts`; `auth()`, only changes the signed-in user's own `isPro`, `{ success, data, error }` shape. On success: toast ("Welcome to DevStash Pro!" / "Switched to Free") then `router.refresh()`.
+- **Billing section in Settings:** client `src/components/settings/BillingSettings.tsx` between Editor and Account; props `isPro`, `itemCount`, `collectionCount` (from `getUserUsage` on the server). Plan badge (Free / Pro). Free: "{itemCount}/50 items", "{collectionCount}/3 collections", "Upgrade to Pro (demo)" button. Pro: "Unlimited items and collections", "Switch back to Free" button. Note on both: "Demo mode — no real payments. Pricing is shown for illustration." Spinner on the active button, buttons disabled while loading, `toast.error` on failure.
+- **Homepage pricing:** Pro "Get started" button goes to `/settings` when signed in, `/register` when signed out.
+- **Testing:** unit tests for `usage.ts` and `setDemoPlan` (auth mocked); browser check as the demo user (Free ↔ Pro, File/Image lock, collection limit, upload 403 on Free, no limits on Pro); `npm test`, lint, `npm run build`.
+
 ## Notes
+
+- Spec: `context/features/stripe.md`.
+- **Do NOT add:** the `stripe` package, `src/lib/stripe.ts`, `STRIPE_*` env vars, checkout/portal/webhook routes, Stripe CLI, or new `stripeCustomerId` / `stripeSubscriptionId` fields.
+- `isPro`, `stripeCustomerId` and `stripeSubscriptionId` already exist on `User` (from the initial migration), so no migration should be needed. The Stripe columns are left as they are (removing them would be an unrequested migration).
+- Item/collection data is still scoped to the demo user (`userScope`, `getCurrentItemOwnerId()`), while the session is the signed-in user. Limit checks should count the same owner the records are created for; `setDemoPlan` changes the signed-in user's `isPro`. Verify in the browser signed in as the demo user so both line up.
+- The `jwt` callback should re-read `isPro` from the DB so `router.refresh()` after `setDemoPlan` reflects the new plan without signing out.
+- The existing `ENFORCE_PLAN_LIMITS` idea in the project overview is not part of this spec; limits apply as described here.
 
 ## History
 

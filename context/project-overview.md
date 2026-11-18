@@ -584,16 +584,11 @@ Freemium model.
 
 > 💡 Yearly plan = **25% discount** ($72 vs $96).
 
-> ⚠️ **During development:** build the Pro foundation (`isPro` flag, limit checks, Stripe fields), but **all users can access everything**. Gate it behind a single flag, e.g.:
+> 🧪 **Demo billing (no Stripe yet):** limits are always enforced on the server; there is no global off switch. Users switch plans themselves in **Settings → Billing** (`setDemoPlan` in `src/actions/billing.ts`), which flips `User.isPro`. No payments, checkout or webhooks. The existing `stripeCustomerId` / `stripeSubscriptionId` columns are unused until real billing.
 >
-> ```ts
-> // src/lib/plan.ts
-> export const ENFORCE_PLAN_LIMITS = process.env.ENFORCE_PLAN_LIMITS === "true";
->
-> export function canUseProFeature(user: { isPro: boolean }) {
->   return !ENFORCE_PLAN_LIMITS || user.isPro;
-> }
-> ```
+> - Limits: `MAX_ITEMS` / `MAX_COLLECTIONS` in `src/lib/constants/plan.ts`; checks in `src/lib/usage.ts` (`getUserUsage`, `canCreateItem`, `canCreateCollection`). Pro bypasses them.
+> - Enforced in `createItem` (file/image require Pro, then the item limit), `createCollection` and `POST /api/upload` (403 for Free). The plan is read from the database there, not trusted from the session.
+> - The session carries `isPro` (re-read in the `jwt` callback); the UI uses it only to show locks and limit notices.
 
 ---
 
@@ -689,7 +684,7 @@ Cleanups and gaps found while reviewing the original notes:
 | 4 | Auth.js needs extra tables | Added `Account`, `Session`, `VerificationToken`; `password` on `User` for credentials |
 | 5 | Search strategy undefined | Start with Postgres `ILIKE`/full-text search; consider `tsvector` + GIN index later |
 | 6 | File size / type limits not defined | ✅ Resolved: images 5 MB (png, jpg, jpeg, gif, webp, svg), files 10 MB (pdf, txt, md, json, yaml, yml, xml, csv, toml, ini); see `src/lib/file-uploads.ts` |
-| 7 | Free limits on Pro downgrade | Decide what happens to items over the limit (read-only vs. locked) |
+| 7 | Free limits on Pro downgrade | ✅ Resolved: everything over the limit is kept and stays fully usable (view, edit, delete, download); Free users just can't create new items/collections or upload files until they're back under the limit or on Pro |
 | 8 | AI usage limits | Consider per-user rate limits even for Pro (cost control) |
 | 9 | Credentials + JWT vs DB sessions | Auth.js Credentials provider requires JWT session strategy |
 | 10 | Export formats | Spec says "different formats" — confirm JSON + ZIP (with files) for v1 |

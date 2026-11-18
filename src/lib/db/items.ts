@@ -185,6 +185,13 @@ export async function getCurrentItemOwnerId(): Promise<string> {
   return user.id;
 }
 
+// Whose records the plan limits count for display: the demo user while data is scoped to it, otherwise
+// the signed-in user (e.g. in production, where the demo user isn't seeded), so pages don't break.
+export async function getUsageOwnerId(signedInUserId: string): Promise<string> {
+  const user = await prisma.user.findUnique({ where: { email: DEMO_USER_EMAIL }, select: { id: true } });
+  return user?.id ?? signedInUserId;
+}
+
 // Tag links for an item owned by userId: existing tags are reused, missing ones created.
 function tagLinks(userId: string, names: string[]) {
   return names.map((name) => ({

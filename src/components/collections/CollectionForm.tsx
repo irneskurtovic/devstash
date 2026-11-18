@@ -5,11 +5,14 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 
 import { createCollection, updateCollection, type CollectionFieldErrors } from "@/actions/collections";
+import { PlanLimitNotice } from "@/components/billing/PlanLimitNotice";
+import { usePlan } from "@/components/billing/PlanProvider";
 import { ItemFormField as Field } from "@/components/items/ItemFormField";
 import { Button } from "@/components/ui/button";
 import { DialogFooter } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { PLAN_MESSAGES } from "@/lib/constants/plan";
 import type { CollectionMeta } from "@/types/collection";
 
 interface CollectionFormProps {
@@ -31,7 +34,10 @@ export function CollectionForm({ collection, onCancel, onSaved }: CollectionForm
     name: collection?.name ?? "",
     description: collection?.description ?? "",
   });
+  const { canCreateCollection } = usePlan();
   const isEdit = collection !== undefined;
+  // Editing is always allowed; only new collections count against the Free limit.
+  const limitReached = !isEdit && !canCreateCollection;
 
   const fieldId = (name: FieldName) => `${formId}-${name}`;
   const inputProps = (name: FieldName) => ({
@@ -63,6 +69,8 @@ export function CollectionForm({ collection, onCancel, onSaved }: CollectionForm
 
   return (
     <form onSubmit={handleSubmit} className="space-y-5" noValidate>
+      {limitReached && <PlanLimitNotice message={PLAN_MESSAGES.collectionLimitReached} onNavigate={onCancel} />}
+
       <Field id={fieldId("name")} label="Name" error={errors.name}>
         <Input {...inputProps("name")} required autoFocus placeholder="e.g. React Patterns" />
       </Field>
@@ -75,7 +83,7 @@ export function CollectionForm({ collection, onCancel, onSaved }: CollectionForm
         <Button type="button" variant="ghost" onClick={onCancel} disabled={isPending}>
           Cancel
         </Button>
-        <Button type="submit" disabled={isPending || values.name.trim() === ""}>
+        <Button type="submit" disabled={isPending || limitReached || values.name.trim() === ""}>
           {submitLabel}
         </Button>
       </DialogFooter>

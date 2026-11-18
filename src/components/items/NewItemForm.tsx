@@ -5,6 +5,8 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 
 import { createItem, type CreateItemFieldErrors } from "@/actions/items";
+import { PlanLimitNotice } from "@/components/billing/PlanLimitNotice";
+import { usePlan } from "@/components/billing/PlanProvider";
 import { ItemCollectionsField } from "@/components/collections/ItemCollectionsField";
 import { FileUpload } from "@/components/items/FileUpload";
 import { ItemFields, itemFieldId, type ItemFieldName, type ItemFieldValues } from "@/components/items/ItemFields";
@@ -13,7 +15,8 @@ import { ItemTypePicker } from "@/components/items/ItemTypePicker";
 import { Button } from "@/components/ui/button";
 import { DialogFooter } from "@/components/ui/dialog";
 import { editableItemFields, type CreatableItemType } from "@/lib/constants/item-types";
-import { isUploadItemType } from "@/lib/file-uploads";
+import { PLAN_MESSAGES } from "@/lib/constants/plan";
+import { UPLOAD_ITEM_TYPES, isUploadItemType } from "@/lib/file-uploads";
 import { parseTags } from "@/lib/tags";
 import type { CollectionOption } from "@/types/collection";
 import type { UploadResultData } from "@/types/upload";
@@ -38,13 +41,18 @@ export function NewItemForm({ defaultType, onCancel, onCreated }: NewItemFormPro
   const [uploading, setUploading] = useState(false);
   const [collections, setCollections] = useState<CollectionOption[]>([]);
 
+  const { isPro, canCreateItem } = usePlan();
   const fields = editableItemFields(typeName);
   const uploadType = isUploadItemType(typeName) ? typeName : null;
+  // Only reachable through an "Add File/Image" button; the picker doesn't let Free users switch to it.
+  const uploadLocked = uploadType !== null && !isPro;
   const fileFieldId = itemFieldId(formId, "fileKey");
   const canSubmit =
     values.title.trim() !== "" &&
     (!fields.url || values.url.trim() !== "") &&
     (!uploadType || upload !== null) &&
+    !uploadLocked &&
+    canCreateItem &&
     !uploading;
 
   function handleChange(field: ItemFieldName, value: string) {
@@ -93,9 +101,20 @@ export function NewItemForm({ defaultType, onCancel, onCreated }: NewItemFormPro
 
   return (
     <form onSubmit={handleSubmit} className="space-y-5" noValidate>
-      <ItemTypePicker value={typeName} onChange={handleTypeChange} disabled={isPending || uploading} />
+      <ItemTypePicker
+        value={typeName}
+        onChange={handleTypeChange}
+        disabled={isPending || uploading}
+        lockedTypes={isPro ? [] : UPLOAD_ITEM_TYPES}
+      />
 
-      {uploadType && (
+      {!canCreateItem ? (
+        <PlanLimitNotice message={PLAN_MESSAGES.itemLimitReached} onNavigate={onCancel} />
+      ) : (
+        uploadLocked && <PlanLimitNotice message={PLAN_MESSAGES.uploadsRequirePro} onNavigate={onCancel} />
+      )}
+
+      {uploadType && !uploadLocked && (
         <Field id={fileFieldId} label={uploadType === "image" ? "Image" : "File"} error={errors.fileKey}>
           <FileUpload
             key={uploadType}

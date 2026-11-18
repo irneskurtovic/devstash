@@ -11,7 +11,9 @@ import {
   setItemPinned as setItemPinnedRecord,
   updateItem as updateItemRecord,
 } from "@/lib/db/items";
+import { isProUser } from "@/lib/db/plan";
 import { deleteFile, getFileInfo } from "@/lib/r2";
+import { canCreateItem } from "@/lib/usage";
 import type { ItemDetail } from "@/types/item";
 
 import { createItem, deleteItem, setItemFavorite, toggleItemPin, updateItem } from "./items";
@@ -27,6 +29,8 @@ vi.mock("@/lib/db/items", () => ({
   setItemPinned: vi.fn(),
 }));
 vi.mock("@/lib/db/collections", () => ({ ownsCollections: vi.fn() }));
+vi.mock("@/lib/db/plan", () => ({ isProUser: vi.fn() }));
+vi.mock("@/lib/usage", () => ({ canCreateItem: vi.fn() }));
 vi.mock("@/lib/r2", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/r2")>()),
   getFileInfo: vi.fn(),
@@ -45,6 +49,8 @@ const mockDeleteFile = vi.mocked(deleteFile);
 const mockSetFavorite = vi.mocked(setItemFavoriteRecord);
 const mockSetPinned = vi.mocked(setItemPinnedRecord);
 const mockOwnsCollections = vi.mocked(ownsCollections);
+const mockIsPro = vi.mocked(isProUser);
+const mockCanCreate = vi.mocked(canCreateItem);
 const signedIn = () => mockAuth.mockResolvedValue({ user: { id: "user_1" }, expires: "" });
 
 const input = { title: " New title ", description: "", tags: ["react", "hooks"], content: "code", language: "ts", url: null };
@@ -197,6 +203,54 @@ describe("deleteItem action", () => {
 
 describe("createItem action", () => {
   const newItem = { typeName: "snippet" as const, title: " useAuth ", description: "", tags: ["react"], content: "code", language: "ts", url: null };
+
+  beforeEach(() => {
+    mockIsPro.mockResolvedValue(true);
+    mockCanCreate.mockResolvedValue(true);
+  });
+
+  describe("plan limits", () => {
+    it("rejects file and image items for Free users before checking the upload", async () => {
+      signedIn();
+      mockIsPro.mockResolvedValue(false);
+      for (const typeName of ["file", "image"] as const) {
+        const result = await createItem({ ...newItem, typeName, content: null, language: null, fileKey: "users/user_1/x.pdf" });
+        expect(result).toMatchObject({ success: false, error: "File and image uploads require Pro." });
+      }
+      expect(mockIsPro).toHaveBeenCalledWith("user_1");
+      expect(mockFileInfo).not.toHaveBeenCalled();
+      expect(mockCreate).not.toHaveBeenCalled();
+    });
+
+    it("rejects new items once a Free user reaches the item limit", async () => {
+      signedIn();
+      mockIsPro.mockResolvedValue(false);
+      mockOwnerId.mockResolvedValue("owner_1");
+      mockCanCreate.mockResolvedValue(false);
+      const result = await createItem(newItem);
+      expect(mockCanCreate).toHaveBeenCalledWith("owner_1", false);
+      expect(result).toMatchObject({
+        success: false,
+        error: "You've reached the Free limit of 50 items. Upgrade to Pro for unlimited items.",
+      });
+      expect(mockCreate).not.toHaveBeenCalled();
+    });
+
+    it("lets Free users under the limit create text items", async () => {
+      signedIn();
+      mockIsPro.mockResolvedValue(false);
+      mockCreate.mockResolvedValue(updated);
+      expect((await createItem(newItem)).success).toBe(true);
+    });
+
+    it("passes the Pro plan to the limit check", async () => {
+      signedIn();
+      mockOwnerId.mockResolvedValue("owner_1");
+      mockCreate.mockResolvedValue(updated);
+      await createItem(newItem);
+      expect(mockCanCreate).toHaveBeenCalledWith("owner_1", true);
+    });
+  });
 
   it("rejects signed-out users without touching the database", async () => {
     mockAuth.mockResolvedValue(null);
