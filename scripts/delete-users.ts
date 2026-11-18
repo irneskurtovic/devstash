@@ -6,8 +6,7 @@ import "dotenv/config"; // Prisma 7 does not load .env on its own.
 import { PrismaNeon } from "@prisma/adapter-neon";
 
 import { PrismaClient } from "../src/generated/prisma/client";
-
-const KEEP_EMAIL = "demo@devstash.io";
+import { DEMO_USER_EMAIL as KEEP_EMAIL } from "../src/lib/demo-account";
 
 const connectionString = process.env.DATABASE_URL;
 if (!connectionString) {

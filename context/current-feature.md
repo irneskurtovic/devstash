@@ -1,12 +1,31 @@
-# Current Feature
+# Current Feature: Demo Admin Access
 
 ## Status
 
-Not Started
+In Progress
 
 ## Goals
 
+- `DEMO_ADMIN_PASSWORD` env var: credentials `authorize` for `demo@devstash.io` compares the submitted password against it in constant time and ignores the stored hash. Without the env var, signing in as demo is impossible.
+- The seed no longer sets a password for the demo user (removes the hard-coded `12345678` from `prisma/seed-data.mts` / `prisma/seed.mts`).
+- `demo@devstash.io` is reserved:
+  - `POST /api/auth/register` rejects it.
+  - GitHub sign-in with that email is refused (`signIn` callback).
+  - Forgot password / reset password, change password and delete account are refused for it.
+- Signed in as demo, the owner uses the normal app (not `/demo`) to edit the showcase; plan limits and rate limits still apply as for any user.
+- Unit tests for the reserved-email checks and the env-password path (valid, wrong, unset env var).
+
 ## Notes
+
+- Step 2 of `context/features/portfolio-showcase-plan.md` (depends on step 1, per-user data, done). Branch `feature/demo-admin-access`.
+- Keep the reserved email in one shared constant (e.g. `DEMO_USER_EMAIL` + `isReservedEmail()` in `src/lib/`), compared after trim/lowercase; seed, `scripts/test-db.ts` and `scripts/delete-users.ts` currently hard-code `demo@devstash.io`.
+- `scripts/test-db.ts` checks the demo password hash against `12345678`; update it (no stored password to check anymore).
+- Existing demo user rows in the dev DB still have a stored hash; it is ignored by `authorize` either way (optionally cleared by re-running the seed).
+- Constant-time compare: `crypto.timingSafeEqual` on equal-length buffers (e.g. compare SHA-256 digests) so length differences don't leak.
+- Refusals shouldn't reveal more than existing flows do: register can say the email is unavailable; forgot password keeps its identical "If an account exists…" message and just sends nothing.
+- Sign-in rate limiting (5/15 min by IP + email) and the email-verification check still apply to the demo account.
+- Add `DEMO_ADMIN_PASSWORD` to `.env.example`; document it in the project overview / CLAUDE.md as needed.
+- No migration.
 
 ## History
 

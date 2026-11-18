@@ -3,13 +3,13 @@ import NextAuth from "next-auth";
 import Credentials from "next-auth/providers/credentials";
 
 import authConfig, { CREDENTIALS_FIELDS } from "@/auth.config";
-import { EmailNotVerifiedError, RateLimitedError } from "@/lib/auth-errors";
+import { RateLimitedError } from "@/lib/auth-errors";
+import { authorizeCredentials } from "@/lib/credentials";
 import { isProUser } from "@/lib/db/plan";
-import { verifyPassword } from "@/lib/password";
+import { isSignInAllowed } from "@/lib/demo-account";
 import { prisma } from "@/lib/prisma";
 import { getClientIp, rateLimit, rateLimitKey } from "@/lib/rate-limit";
 import { signInSchema } from "@/lib/validations/auth";
-import { EMAIL_VERIFICATION_ENABLED } from "@/lib/verification";
 
 export const { handlers, auth, signIn, signOut } = NextAuth({
   adapter: PrismaAdapter(prisma),
@@ -18,6 +18,10 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
   ...authConfig,
   callbacks: {
     ...authConfig.callbacks,
+    // The demo account is reserved for the owner's credentials sign-in; OAuth with its email is refused.
+    signIn({ user, account }) {
+      return isSignInAllowed(account?.provider, user.email);
+    },
     // Re-reads the plan on every session check, so a plan change shows up without signing in again.
     async jwt({ token }) {
       if (!token.sub) return token;
@@ -45,18 +49,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         const key = rateLimitKey(getClientIp(request.headers), parsed.data.email);
         if (!(await rateLimit("login", key)).success) throw new RateLimitedError();
 
-        const user = await prisma.user.findUnique({
-          where: { email: parsed.data.email },
-          select: { id: true, name: true, email: true, image: true, password: true, emailVerified: true },
-        });
-        if (!user?.password) return null;
-
-        const valid = await verifyPassword(parsed.data.password, user.password);
-        if (!valid) return null;
-        // Checked after the password, so it doesn't reveal which emails are registered.
-        if (EMAIL_VERIFICATION_ENABLED && !user.emailVerified) throw new EmailNotVerifiedError();
-
-        return { id: user.id, name: user.name, email: user.email, image: user.image };
+        return authorizeCredentials(parsed.data.email, parsed.data.password);
       },
     }),
   ],

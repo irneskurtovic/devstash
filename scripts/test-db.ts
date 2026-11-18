@@ -2,9 +2,9 @@
 // Run with: npm run db:test
 import "dotenv/config"; // Prisma 7 does not load .env on its own.
 import { PrismaNeon } from "@prisma/adapter-neon";
-import bcrypt from "bcryptjs";
 
 import { PrismaClient } from "../src/generated/prisma/client";
+import { DEMO_USER_EMAIL as DEMO_EMAIL } from "../src/lib/demo-account";
 
 const connectionString = process.env.DATABASE_URL;
 if (!connectionString) {
@@ -14,8 +14,6 @@ if (!connectionString) {
 
 const prisma = new PrismaClient({ adapter: new PrismaNeon({ connectionString }) });
 
-const DEMO_EMAIL = "demo@devstash.io";
-const DEMO_PASSWORD = "12345678";
 
 async function checkConnection() {
   const [{ version }] = await prisma.$queryRaw<{ version: string }[]>`SELECT version()`;
@@ -67,11 +65,11 @@ async function checkDemoUser() {
     console.log(`\n✖ Demo user ${DEMO_EMAIL} not found. Run: npx prisma db seed`);
     return null;
   }
-  const passwordOk = user.password ? await bcrypt.compare(DEMO_PASSWORD, user.password) : false;
   console.log(`\n✔ Demo user: ${user.name} <${user.email}>`);
   console.log(`  Pro: ${user.isPro}  Email verified: ${user.emailVerified?.toISOString() ?? "no"}`);
-  console.log(`  Password "${DEMO_PASSWORD}" matches hash: ${passwordOk ? "✔" : "✖"}`);
-  if (!passwordOk) throw new Error("Demo user password hash does not match");
+  // Sign-in uses DEMO_ADMIN_PASSWORD; a stored hash is ignored and cleared by re-seeding.
+  console.log(`  Stored password: ${user.password ? "yes (ignored; re-seed to clear)" : "none ✔"}`);
+  console.log(`  DEMO_ADMIN_PASSWORD set: ${process.env.DEMO_ADMIN_PASSWORD ? "yes" : "no (demo sign-in disabled)"}`);
   return user.id;
 }
 

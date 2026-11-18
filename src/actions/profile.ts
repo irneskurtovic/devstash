@@ -20,6 +20,7 @@ export interface DeleteAccountState {
 const CHANGE_PASSWORD_ERRORS: Record<Exclude<ChangePasswordResult, "changed">, string> = {
   incorrect: "Current password is incorrect",
   "no-password": "Your account signs in with GitHub and has no password to change.",
+  "demo-account": "The demo account's password can't be changed here.",
 };
 
 export async function changePasswordAction(
@@ -54,7 +55,10 @@ export async function deleteAccountAction(): Promise<DeleteAccountState> {
   if (!session?.user?.id) return { success: false, data: null, error: "You're not signed in." };
 
   try {
-    await deleteAccount(session.user.id);
+    const result = await deleteAccount(session.user.id);
+    if (result === "demo-account") {
+      return { success: false, data: null, error: "The demo account can't be deleted." };
+    }
   } catch (error) {
     console.error("Deleting account failed", error);
     return { success: false, data: null, error: "Couldn't delete your account. Please try again." };
