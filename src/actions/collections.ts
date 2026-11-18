@@ -7,6 +7,7 @@ import {
   createCollection as createCollectionRecord,
   deleteCollection as deleteCollectionRecord,
   getCollectionOptions as getCollectionOptionsRecord,
+  setCollectionFavorite as setCollectionFavoriteRecord,
   updateCollection as updateCollectionRecord,
 } from "@/lib/db/collections";
 import { firstIssueMessage, firstIssuePerField } from "@/lib/validations/errors";
@@ -17,6 +18,7 @@ import {
   type UpdateCollectionInput,
 } from "@/lib/validations/collections";
 import type { CollectionMeta, CollectionOption, CollectionSummary } from "@/types/collection";
+import type { FavoriteResult } from "@/types/favorites";
 
 export type CollectionFieldErrors = Partial<Record<keyof CreateCollectionInput, string>>;
 export type CreateCollectionFieldErrors = CollectionFieldErrors;
@@ -96,6 +98,24 @@ export async function deleteCollection(id: string): Promise<DeleteCollectionResu
   } catch (error) {
     console.error("Deleting collection failed", error);
     return { success: false, data: null, error: "Couldn't delete the collection. Please try again." };
+  }
+}
+
+// Sets (rather than flips) the flag, so a repeated or delayed request can't undo the user's choice.
+export async function setCollectionFavorite(id: string, isFavorite: boolean): Promise<FavoriteResult> {
+  const session = await auth();
+  if (!session?.user?.id) return { success: false, data: null, error: "You're not signed in." };
+  if (!isValidId(id) || typeof isFavorite !== "boolean") {
+    return { success: false, data: null, error: "Collection not found." };
+  }
+
+  try {
+    const updated = await setCollectionFavoriteRecord(id, isFavorite);
+    if (!updated) return { success: false, data: null, error: "Collection not found." };
+    return { success: true, data: { id, isFavorite }, error: null };
+  } catch (error) {
+    console.error("Updating collection favorite failed", error);
+    return { success: false, data: null, error: "Couldn't update favorites. Please try again." };
   }
 }
 

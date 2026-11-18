@@ -1,12 +1,30 @@
-# Current Feature
+# Current Feature: Favorite Toggle
 
 ## Status
 
-Not Started
+Complete
 
 ## Goals
 
+- The Favorite button in the item drawer (`ItemDrawerActions`) toggles the item's `isFavorite`; the star fills yellow when favorited
+- The Favorite button on `/collections/[id]` (`CollectionActions`, `"buttons"` variant) toggles the collection's `isFavorite`
+- The Favorite / Unfavorite entry in the `CollectionCard` 3-dots menu (`CollectionActions`, `"menu"` variant) toggles it too, without navigating
+- Optimistic UI: the state flips immediately and reverts with an error toast if the save fails; success shows a short toast ("Added to favorites" / "Removed from favorites")
+- Button disabled while a toggle is in flight (no double submits)
+- `router.refresh()` after a successful toggle so cards, stats ("Favorite Items" / "Favorite Collections"), sidebar favorites, `/favorites` and the search data update
+- Drawer summary stays in sync with the toggled state (like edit/save updates it)
+- Server actions `toggleItemFavorite(itemId)` / `toggleCollectionFavorite(collectionId)` (or `setFavorite(id, value)`): `auth()`, reject empty ids, `{ success, data, error }`, try/catch with friendly errors ("Item not found." / "Collection not found.")
+- DB queries in `src/lib/db/items.ts` / `src/lib/db/collections.ts` enforce ownership via `userScope` (`updateMany` with id + scope, still the demo user) and return the new state or null
+- Unit tests for the new server actions and queries (Prisma / `@/auth` mocked)
+
 ## Notes
+
+- Spec text said "favorite branch"; read as "favorite button".
+- Today both `ItemDrawerActions` and `CollectionActions` only display the favorite state (comments say "only displays state for now").
+- Item cards (`ItemCard`, `ImageCard`, `FileRow`) keep showing the star marker only; no toggle on item cards unless requested.
+- Prefer setting an explicit value (`isFavorite: next`) over a DB-side flip so a stale double request can't invert the user's intent.
+- `/favorites` orders by `updatedAt`, so toggling updates it as the "favorited at" date (no dedicated field, no migration).
+- Pin toggle is out of scope.
 
 ## History
 

@@ -28,6 +28,7 @@ const {
   getCollectionOptions,
   getFavoriteCollections,
   ownsCollections,
+  setCollectionFavorite,
   updateCollection,
 } = await import("@/lib/db/collections");
 const { DEMO_USER_EMAIL, userScope } = await import("@/lib/db/current-user");
@@ -285,5 +286,18 @@ describe("deleteCollection", () => {
   it("is false when the collection is missing or not owned", async () => {
     deleteMany.mockResolvedValue({ count: 0 });
     await expect(deleteCollection("other_col")).resolves.toBe(false);
+  });
+});
+
+describe("setCollectionFavorite", () => {
+  it("sets the flag only on the current user's collection", async () => {
+    updateMany.mockResolvedValue({ count: 1 });
+    await expect(setCollectionFavorite("col_1", false)).resolves.toBe(true);
+    expect(updateMany).toHaveBeenCalledWith({ where: { ...userScope, id: "col_1" }, data: { isFavorite: false } });
+  });
+
+  it("is false when the collection is missing or not owned", async () => {
+    updateMany.mockResolvedValue({ count: 0 });
+    await expect(setCollectionFavorite("other_col", true)).resolves.toBe(false);
   });
 });

@@ -2,8 +2,10 @@
 
 import { Copy, Download, Pencil, Pin, Star } from "lucide-react";
 
+import { setItemFavorite } from "@/actions/items";
 import { DeleteItemDialog } from "@/components/items/DeleteItemDialog";
 import { Button } from "@/components/ui/button";
+import { useFavoriteToggle } from "@/hooks/use-favorite-toggle";
 import { copyToClipboard } from "@/lib/clipboard";
 import { getItemCopyText } from "@/lib/item-detail";
 import { cn } from "@/lib/utils";
@@ -14,10 +16,16 @@ interface ItemDrawerActionsProps {
   detail: ItemDetail | null;
   onEdit: () => void;
   onDeleted: () => void;
+  onFavoriteChange: (isFavorite: boolean) => void;
 }
 
-// Favorite and Pin only display state for now.
-export function ItemDrawerActions({ summary, detail, onEdit, onDeleted }: ItemDrawerActionsProps) {
+// Pin only displays state for now.
+export function ItemDrawerActions({ summary, detail, onEdit, onDeleted, onFavoriteChange }: ItemDrawerActionsProps) {
+  const favorite = useFavoriteToggle({
+    isFavorite: summary.isFavorite,
+    save: (isFavorite) => setItemFavorite(summary.id, isFavorite),
+    onSaved: onFavoriteChange,
+  });
   const copyText = detail ? getItemCopyText(detail) : null;
   const downloadUrl = detail?.contentType === "FILE" ? detail.fileUrl : null;
 
@@ -31,10 +39,12 @@ export function ItemDrawerActions({ summary, detail, onEdit, onDeleted }: ItemDr
       <Button
         variant="ghost"
         size="sm"
-        aria-pressed={summary.isFavorite}
-        className={cn(summary.isFavorite && "text-yellow-400 hover:text-yellow-400")}
+        aria-pressed={favorite.isFavorite}
+        onClick={favorite.toggle}
+        disabled={favorite.pending}
+        className={cn(favorite.isFavorite && "text-yellow-400 hover:text-yellow-400")}
       >
-        <Star className={cn(summary.isFavorite && "fill-yellow-400")} />
+        <Star className={cn(favorite.isFavorite && "fill-yellow-400")} />
         Favorite
       </Button>
       <Button variant="ghost" size="sm" aria-pressed={summary.isPinned}>

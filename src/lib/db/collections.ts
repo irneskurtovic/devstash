@@ -193,6 +193,12 @@ export async function updateCollection(id: string, data: UpdateCollectionData): 
   return { id, name: data.name, description: data.description };
 }
 
+// Sets the favorite flag on one of the current user's collections; whether a row was updated.
+export async function setCollectionFavorite(id: string, isFavorite: boolean): Promise<boolean> {
+  const { count } = await prisma.collection.updateMany({ where: { ...userScope, id }, data: { isFavorite } });
+  return count > 0;
+}
+
 // Deletes one of the current user's collections; whether a row was deleted.
 // Only its ItemCollection links cascade: the items themselves are kept.
 export async function deleteCollection(id: string): Promise<boolean> {
