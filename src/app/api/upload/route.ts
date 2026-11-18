@@ -3,7 +3,6 @@ import { NextResponse } from "next/server";
 import { auth } from "@/auth";
 import { errorResponse } from "@/lib/api-response";
 import { PLAN_MESSAGES } from "@/lib/constants/plan";
-import { getCurrentItemOwnerId } from "@/lib/db/items";
 import { isProUser } from "@/lib/db/plan";
 import { UPLOAD_CONSTRAINTS, isUploadItemType, uploadContentType, validateUpload } from "@/lib/file-uploads";
 import { buildFileKey, putFile } from "@/lib/r2";
@@ -60,7 +59,7 @@ export async function POST(request: Request) {
   if (validationError) return errorResponse(validationError, 400);
 
   try {
-    const userId = await getCurrentItemOwnerId();
+    const userId = session.user.id;
     const key = buildFileKey(userId, file.name);
     await putFile({
       key,

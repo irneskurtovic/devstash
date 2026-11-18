@@ -4,10 +4,11 @@ import { connection } from "next/server";
 import { CommandPalette } from "@/components/search/CommandPalette";
 import { SearchTrigger } from "@/components/search/SearchTrigger";
 import { getSearchData } from "@/lib/db/search";
+import { requireUserId } from "@/lib/session";
 
 async function SearchData() {
   await connection();
-  const data = await getSearchData();
+  const data = await getSearchData(await requireUserId());
   return <CommandPalette data={data} />;
 }
 

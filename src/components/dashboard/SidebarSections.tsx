@@ -7,6 +7,7 @@ import { SidebarGroup } from "@/components/ui/sidebar";
 import { Skeleton } from "@/components/ui/skeleton";
 import { getSidebarCollections } from "@/lib/db/collections";
 import { getSidebarItemTypes } from "@/lib/db/items";
+import { requireUserId } from "@/lib/session";
 
 const SIDEBAR_RECENT_COLLECTIONS_LIMIT = 5;
 
@@ -24,13 +25,13 @@ function MenuSkeleton({ rows }: { rows: number }) {
 
 async function TypesData() {
   await connection();
-  const types = await getSidebarItemTypes();
+  const types = await getSidebarItemTypes(await requireUserId());
   return <SidebarTypes types={types} />;
 }
 
 async function CollectionsData() {
   await connection();
-  const { favorites, recent } = await getSidebarCollections(SIDEBAR_RECENT_COLLECTIONS_LIMIT);
+  const { favorites, recent } = await getSidebarCollections(await requireUserId(), SIDEBAR_RECENT_COLLECTIONS_LIMIT);
   return <SidebarCollections favorites={favorites} recent={recent} />;
 }
 

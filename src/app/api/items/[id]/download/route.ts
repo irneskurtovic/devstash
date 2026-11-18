@@ -12,7 +12,7 @@ export async function GET(request: Request, ctx: RouteContext<"/api/items/[id]/d
 
   const { id } = await ctx.params;
   try {
-    const item = await getItemFile(id);
+    const item = await getItemFile(session.user.id, id);
     if (!item) return errorResponse("File not found", 404);
 
     const file = await getFile(item.fileKey);

@@ -7,12 +7,14 @@ import { FavoritesList } from "@/components/favorites/FavoritesList";
 import { Skeleton } from "@/components/ui/skeleton";
 import { getFavoriteCollections } from "@/lib/db/collections";
 import { getFavoriteItems } from "@/lib/db/items";
+import { requireUserId } from "@/lib/session";
 
 export const metadata: Metadata = { title: "Favorites · DevStash" };
 
 async function FavoritesData() {
   await connection();
-  const [items, collections] = await Promise.all([getFavoriteItems(), getFavoriteCollections()]);
+  const userId = await requireUserId();
+  const [items, collections] = await Promise.all([getFavoriteItems(userId), getFavoriteCollections(userId)]);
 
   if (items.length === 0 && collections.length === 0) {
     return (

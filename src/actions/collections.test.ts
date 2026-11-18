@@ -8,7 +8,6 @@ import {
   setCollectionFavorite as setCollectionFavoriteRecord,
   updateCollection as updateCollectionRecord,
 } from "@/lib/db/collections";
-import { getCurrentItemOwnerId } from "@/lib/db/items";
 import { isProUser } from "@/lib/db/plan";
 import { canCreateCollection } from "@/lib/usage";
 import type { CollectionSummary } from "@/types/collection";
@@ -29,7 +28,6 @@ vi.mock("@/lib/db/collections", () => ({
   setCollectionFavorite: vi.fn(),
   updateCollection: vi.fn(),
 }));
-vi.mock("@/lib/db/items", () => ({ getCurrentItemOwnerId: vi.fn() }));
 vi.mock("@/lib/db/plan", () => ({ isProUser: vi.fn() }));
 vi.mock("@/lib/usage", () => ({ canCreateCollection: vi.fn() }));
 
@@ -40,7 +38,6 @@ const mockOptions = vi.mocked(getCollectionOptionsRecord);
 const mockUpdate = vi.mocked(updateCollectionRecord);
 const mockDelete = vi.mocked(deleteCollectionRecord);
 const mockSetFavorite = vi.mocked(setCollectionFavoriteRecord);
-const mockOwnerId = vi.mocked(getCurrentItemOwnerId);
 const mockIsPro = vi.mocked(isProUser);
 const mockCanCreate = vi.mocked(canCreateCollection);
 const signedIn = () => mockAuth.mockResolvedValue({ user: { id: "user_1" }, expires: "" });
@@ -60,7 +57,6 @@ beforeEach(() => {
 
 describe("createCollection action", () => {
   beforeEach(() => {
-    mockOwnerId.mockResolvedValue("owner_1");
     mockIsPro.mockResolvedValue(false);
     mockCanCreate.mockResolvedValue(true);
   });
@@ -70,7 +66,7 @@ describe("createCollection action", () => {
     mockCanCreate.mockResolvedValue(false);
     const result = await createCollection({ name: "Fourth" });
     expect(mockIsPro).toHaveBeenCalledWith("user_1");
-    expect(mockCanCreate).toHaveBeenCalledWith("owner_1", false);
+    expect(mockCanCreate).toHaveBeenCalledWith("user_1", false);
     expect(result).toMatchObject({
       success: false,
       error: "You've reached the Free limit of 3 collections. Upgrade to Pro for unlimited collections.",
@@ -83,7 +79,7 @@ describe("createCollection action", () => {
     mockIsPro.mockResolvedValue(true);
     mockCreate.mockResolvedValue(created);
     expect((await createCollection({ name: "Fourth" })).success).toBe(true);
-    expect(mockCanCreate).toHaveBeenCalledWith("owner_1", true);
+    expect(mockCanCreate).toHaveBeenCalledWith("user_1", true);
   });
 
   it("rejects signed-out users without touching the database", async () => {
@@ -109,7 +105,7 @@ describe("createCollection action", () => {
     signedIn();
     mockCreate.mockResolvedValue(created);
     const result = await createCollection({ name: " React Patterns ", description: "" });
-    expect(mockCreate).toHaveBeenCalledWith({ name: "React Patterns", description: null });
+    expect(mockCreate).toHaveBeenCalledWith("user_1", { name: "React Patterns", description: null });
     expect(result).toEqual({ success: true, data: created, error: null });
   });
 
@@ -181,7 +177,7 @@ describe("updateCollection action", () => {
     const updated = { id: "col_1", name: "Renamed", description: "Hooks" };
     mockUpdate.mockResolvedValue(updated);
     const result = await updateCollection("col_1", { name: " Renamed ", description: " Hooks " });
-    expect(mockUpdate).toHaveBeenCalledWith("col_1", { name: "Renamed", description: "Hooks" });
+    expect(mockUpdate).toHaveBeenCalledWith("user_1", "col_1", { name: "Renamed", description: "Hooks" });
     expect(result).toEqual({ success: true, data: updated, error: null });
   });
 
@@ -221,7 +217,7 @@ describe("deleteCollection action", () => {
     signedIn();
     mockDelete.mockResolvedValue(true);
     await expect(deleteCollection("col_1")).resolves.toEqual({ success: true, data: { id: "col_1" }, error: null });
-    expect(mockDelete).toHaveBeenCalledWith("col_1");
+    expect(mockDelete).toHaveBeenCalledWith("user_1", "col_1");
   });
 
   it("reports a missing or not-owned collection", async () => {
@@ -271,7 +267,7 @@ describe("setCollectionFavorite action", () => {
       data: { id: "col_1", isFavorite: true },
       error: null,
     });
-    expect(mockSetFavorite).toHaveBeenCalledWith("col_1", true);
+    expect(mockSetFavorite).toHaveBeenCalledWith("user_1", "col_1", true);
   });
 
   it("reports a missing or unowned collection", async () => {

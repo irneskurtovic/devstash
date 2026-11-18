@@ -5,7 +5,6 @@ import { ownsCollections } from "@/lib/db/collections";
 import {
   createItem as createItemRecord,
   deleteItem as deleteItemRecord,
-  getCurrentItemOwnerId,
   isFileKeyInUse,
   setItemFavorite as setItemFavoriteRecord,
   setItemPinned as setItemPinnedRecord,
@@ -23,7 +22,6 @@ vi.mock("@/lib/db/items", () => ({
   createItem: vi.fn(),
   updateItem: vi.fn(),
   deleteItem: vi.fn(),
-  getCurrentItemOwnerId: vi.fn(),
   isFileKeyInUse: vi.fn(),
   setItemFavorite: vi.fn(),
   setItemPinned: vi.fn(),
@@ -42,7 +40,6 @@ const mockAuth = auth as unknown as ReturnType<typeof vi.fn<() => Promise<unknow
 const mockUpdate = vi.mocked(updateItemRecord);
 const mockDelete = vi.mocked(deleteItemRecord);
 const mockCreate = vi.mocked(createItemRecord);
-const mockOwnerId = vi.mocked(getCurrentItemOwnerId);
 const mockKeyInUse = vi.mocked(isFileKeyInUse);
 const mockFileInfo = vi.mocked(getFileInfo);
 const mockDeleteFile = vi.mocked(deleteFile);
@@ -89,7 +86,7 @@ describe("updateItem action", () => {
     signedIn();
     mockUpdate.mockResolvedValue(updated);
     const result = await updateItem("item_1", input);
-    expect(mockUpdate).toHaveBeenCalledWith("item_1", {
+    expect(mockUpdate).toHaveBeenCalledWith("user_1", "item_1", {
       title: "New title",
       description: null,
       tags: ["react", "hooks"],
@@ -103,17 +100,15 @@ describe("updateItem action", () => {
 
   it("saves chosen collections the user owns", async () => {
     signedIn();
-    mockOwnerId.mockResolvedValue("user_1");
     mockOwnsCollections.mockResolvedValue(true);
     mockUpdate.mockResolvedValue(updated);
     await updateItem("item_1", { ...input, collectionIds: ["col_1", "col_1", "col_2"] });
     expect(mockOwnsCollections).toHaveBeenCalledWith("user_1", ["col_1", "col_2"]);
-    expect(mockUpdate.mock.calls[0][1].collectionIds).toEqual(["col_1", "col_2"]);
+    expect(mockUpdate.mock.calls[0][2].collectionIds).toEqual(["col_1", "col_2"]);
   });
 
   it("rejects collections that are unknown or not owned without saving", async () => {
     signedIn();
-    mockOwnerId.mockResolvedValue("user_1");
     mockOwnsCollections.mockResolvedValue(false);
     const result = await updateItem("item_1", { ...input, collectionIds: ["other_users_col"] });
     expect(result).toMatchObject({
@@ -172,9 +167,17 @@ describe("deleteItem action", () => {
     signedIn();
     mockDelete.mockResolvedValue({ fileKey: null });
     const result = await deleteItem("item_1");
-    expect(mockDelete).toHaveBeenCalledWith("item_1");
+    expect(mockDelete).toHaveBeenCalledWith("user_1", "item_1");
     expect(mockDeleteFile).not.toHaveBeenCalled();
     expect(result).toEqual({ success: true, data: { id: "item_1" }, error: null });
+  });
+
+  it("only deletes among the signed-in user's own items", async () => {
+    mockAuth.mockResolvedValue({ user: { id: "user_2" }, expires: "" });
+    mockDelete.mockResolvedValue(null);
+    const result = await deleteItem("item_1");
+    expect(mockDelete).toHaveBeenCalledWith("user_2", "item_1");
+    expect(result).toMatchObject({ success: false, error: "Item not found." });
   });
 
   it("deletes the item's file from R2", async () => {
@@ -225,10 +228,9 @@ describe("createItem action", () => {
     it("rejects new items once a Free user reaches the item limit", async () => {
       signedIn();
       mockIsPro.mockResolvedValue(false);
-      mockOwnerId.mockResolvedValue("owner_1");
       mockCanCreate.mockResolvedValue(false);
       const result = await createItem(newItem);
-      expect(mockCanCreate).toHaveBeenCalledWith("owner_1", false);
+      expect(mockCanCreate).toHaveBeenCalledWith("user_1", false);
       expect(result).toMatchObject({
         success: false,
         error: "You've reached the Free limit of 50 items. Upgrade to Pro for unlimited items.",
@@ -245,10 +247,9 @@ describe("createItem action", () => {
 
     it("passes the Pro plan to the limit check", async () => {
       signedIn();
-      mockOwnerId.mockResolvedValue("owner_1");
       mockCreate.mockResolvedValue(updated);
       await createItem(newItem);
-      expect(mockCanCreate).toHaveBeenCalledWith("owner_1", true);
+      expect(mockCanCreate).toHaveBeenCalledWith("user_1", true);
     });
   });
 
@@ -279,7 +280,7 @@ describe("createItem action", () => {
     signedIn();
     mockCreate.mockResolvedValue(updated);
     const result = await createItem(newItem);
-    expect(mockCreate).toHaveBeenCalledWith({
+    expect(mockCreate).toHaveBeenCalledWith("user_1", {
       typeName: "snippet",
       title: "useAuth",
       description: null,
@@ -295,17 +296,15 @@ describe("createItem action", () => {
 
   it("links the new item to collections the user owns", async () => {
     signedIn();
-    mockOwnerId.mockResolvedValue("user_1");
     mockOwnsCollections.mockResolvedValue(true);
     mockCreate.mockResolvedValue(updated);
     await createItem({ ...newItem, collectionIds: ["col_1"] });
     expect(mockOwnsCollections).toHaveBeenCalledWith("user_1", ["col_1"]);
-    expect(mockCreate.mock.calls[0][0].collectionIds).toEqual(["col_1"]);
+    expect(mockCreate.mock.calls[0][1].collectionIds).toEqual(["col_1"]);
   });
 
   it("rejects collections that are unknown or not owned without creating", async () => {
     signedIn();
-    mockOwnerId.mockResolvedValue("user_1");
     mockOwnsCollections.mockResolvedValue(false);
     const result = await createItem({ ...newItem, collectionIds: ["other_users_col"] });
     expect(result.fieldErrors).toEqual({ collectionIds: "One or more collections could not be found." });
@@ -325,12 +324,11 @@ describe("createItem action", () => {
 
     it("stores the size and name recorded in R2", async () => {
       signedIn();
-      mockOwnerId.mockResolvedValue("user_1");
       mockFileInfo.mockResolvedValue({ fileName: "spec.pdf", fileSize: 2048, contentType: "application/pdf", itemType: "file" });
       mockCreate.mockResolvedValue(updated);
       const result = await createItem(fileItem);
       expect(mockFileInfo).toHaveBeenCalledWith(key);
-      expect(mockCreate).toHaveBeenCalledWith(expect.objectContaining({ typeName: "file", fileKey: key }), {
+      expect(mockCreate).toHaveBeenCalledWith("user_1", expect.objectContaining({ typeName: "file", fileKey: key }), {
         key,
         fileName: "spec.pdf",
         fileSize: 2048,
@@ -339,8 +337,7 @@ describe("createItem action", () => {
     });
 
     it("rejects a key from another user's prefix without reading R2", async () => {
-      signedIn();
-      mockOwnerId.mockResolvedValue("user_2");
+      mockAuth.mockResolvedValue({ user: { id: "user_2" }, expires: "" });
       const result = await createItem(fileItem);
       expect(result).toMatchObject({ success: false, error: "Upload not found. Please upload the file again." });
       expect(mockFileInfo).not.toHaveBeenCalled();
@@ -349,7 +346,6 @@ describe("createItem action", () => {
 
     it("rejects a missing upload or one uploaded as another type", async () => {
       signedIn();
-      mockOwnerId.mockResolvedValue("user_1");
       mockFileInfo.mockResolvedValue(null);
       expect((await createItem(fileItem)).success).toBe(false);
 
@@ -360,7 +356,6 @@ describe("createItem action", () => {
 
     it("rejects a key another item already uses", async () => {
       signedIn();
-      mockOwnerId.mockResolvedValue("user_1");
       mockKeyInUse.mockResolvedValueOnce(true);
       const result = await createItem(fileItem);
       expect(mockKeyInUse).toHaveBeenCalledWith(key);
@@ -411,7 +406,7 @@ describe("setItemFavorite action", () => {
       data: { id: "item_1", isFavorite: false },
       error: null,
     });
-    expect(mockSetFavorite).toHaveBeenCalledWith("item_1", false);
+    expect(mockSetFavorite).toHaveBeenCalledWith("user_1", "item_1", false);
   });
 
   it("reports a missing or unowned item", async () => {
@@ -462,7 +457,7 @@ describe("toggleItemPin action", () => {
       data: { id: "item_1", isPinned: true },
       error: null,
     });
-    expect(mockSetPinned).toHaveBeenCalledWith("item_1", true);
+    expect(mockSetPinned).toHaveBeenCalledWith("user_1", "item_1", true);
   });
 
   it("reports a missing or unowned item", async () => {

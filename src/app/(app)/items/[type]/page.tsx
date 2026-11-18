@@ -10,6 +10,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { SYSTEM_ITEM_TYPES, itemTypeLabel, itemTypeSlug, systemItemTypeBySlug } from "@/lib/constants/item-types";
 import { getItemsByType } from "@/lib/db/items";
 import { parsePageParam } from "@/lib/pagination";
+import { requireUserId } from "@/lib/session";
 
 export function generateStaticParams() {
   return SYSTEM_ITEM_TYPES.map((type) => ({ type: itemTypeSlug(type.name) }));
@@ -29,7 +30,8 @@ interface TypeItemsProps {
 
 async function TypeItems({ typeName, searchParams }: TypeItemsProps) {
   await connection();
-  const result = await getItemsByType(typeName, parsePageParam((await searchParams).page));
+  const userId = await requireUserId();
+  const result = await getItemsByType(userId, typeName, parsePageParam((await searchParams).page));
 
   if (result.total === 0) {
     return <p className="text-sm text-muted-foreground">No {itemTypeLabel(typeName).toLowerCase()} yet.</p>;

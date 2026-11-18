@@ -4,7 +4,6 @@ const create = vi.fn();
 const findMany = vi.fn();
 const count = vi.fn();
 const findFirst = vi.fn();
-const findUniqueOrThrow = vi.fn();
 const itemFindMany = vi.fn();
 const updateMany = vi.fn();
 const deleteMany = vi.fn();
@@ -14,7 +13,6 @@ vi.mock("@/lib/prisma", () => ({
   prisma: {
     collection: { create, findMany, findFirst, count, updateMany, deleteMany },
     item: { findMany: itemFindMany, deleteMany: itemDeleteMany },
-    user: { findUniqueOrThrow },
     $queryRaw: queryRaw,
   },
 }));
@@ -31,7 +29,10 @@ const {
   setCollectionFavorite,
   updateCollection,
 } = await import("@/lib/db/collections");
-const { DEMO_USER_EMAIL, userScope } = await import("@/lib/db/current-user");
+const { userScope } = await import("@/lib/db/current-user");
+
+const USER = "user_1";
+const scope = userScope(USER);
 const { COLLECTIONS_PER_PAGE: PER_PAGE } = await import("@/lib/constants/pagination");
 
 beforeEach(() => {
@@ -39,7 +40,6 @@ beforeEach(() => {
   findMany.mockReset();
   count.mockReset();
   findFirst.mockReset();
-  findUniqueOrThrow.mockReset();
   itemFindMany.mockReset();
   updateMany.mockReset();
   deleteMany.mockReset();
@@ -83,9 +83,9 @@ describe("getAllCollections", () => {
       },
     ]);
 
-    const collections = await getAllCollections();
+    const collections = await getAllCollections(USER);
 
-    expect(findMany).toHaveBeenCalledWith(expect.objectContaining({ where: userScope }));
+    expect(findMany).toHaveBeenCalledWith(expect.objectContaining({ where: scope }));
     expect(collections.map((c) => c.id)).toEqual(["col_used", "col_new", "col_old"]);
     expect(collections[0]).toEqual({
       id: "col_used",
@@ -116,11 +116,11 @@ describe("getFavoriteCollections", () => {
       },
     ]);
 
-    const collections = await getFavoriteCollections();
+    const collections = await getFavoriteCollections(USER);
 
     expect(findMany).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: { ...userScope, isFavorite: true },
+        where: { ...scope, isFavorite: true },
         orderBy: [{ updatedAt: "desc" }, { id: "asc" }],
       }),
     );
@@ -147,12 +147,12 @@ describe("getCollectionsPage", () => {
     queryRaw.mockResolvedValue([{ id: "col_b" }, { id: "col_a" }]);
     findMany.mockResolvedValue([summaryRow("col_a"), summaryRow("col_b")]);
 
-    const result = await getCollectionsPage(2);
+    const result = await getCollectionsPage(USER, 2);
 
-    expect(count).toHaveBeenCalledWith({ where: userScope });
-    expect(rawValues(0)).toEqual([DEMO_USER_EMAIL, PER_PAGE, PER_PAGE]);
+    expect(count).toHaveBeenCalledWith({ where: scope });
+    expect(rawValues(0)).toEqual([USER, PER_PAGE, PER_PAGE]);
     expect(findMany).toHaveBeenCalledWith(
-      expect.objectContaining({ where: { ...userScope, id: { in: ["col_b", "col_a"] } } }),
+      expect.objectContaining({ where: { ...scope, id: { in: ["col_b", "col_a"] } } }),
     );
     expect(result).toMatchObject({ total: PER_PAGE + 1, page: 2, pageCount: 2 });
     expect(result.items.map((c) => c.id)).toEqual(["col_b", "col_a"]);
@@ -164,10 +164,10 @@ describe("getCollectionsPage", () => {
     queryRaw.mockResolvedValueOnce([]).mockResolvedValueOnce([{ id: "col_a" }]);
     findMany.mockResolvedValue([summaryRow("col_a")]);
 
-    const result = await getCollectionsPage(4);
+    const result = await getCollectionsPage(USER, 4);
 
-    expect(rawValues(0)).toEqual([DEMO_USER_EMAIL, 3 * PER_PAGE, PER_PAGE]);
-    expect(rawValues(1)).toEqual([DEMO_USER_EMAIL, 0, PER_PAGE]);
+    expect(rawValues(0)).toEqual([USER, 3 * PER_PAGE, PER_PAGE]);
+    expect(rawValues(1)).toEqual([USER, 0, PER_PAGE]);
     expect(result).toMatchObject({ total: 1, page: 1, pageCount: 1 });
   });
 
@@ -175,7 +175,7 @@ describe("getCollectionsPage", () => {
     count.mockResolvedValue(0);
     queryRaw.mockResolvedValue([]);
 
-    await expect(getCollectionsPage(1)).resolves.toEqual({ items: [], total: 0, page: 1, pageCount: 1 });
+    await expect(getCollectionsPage(USER, 1)).resolves.toEqual({ items: [], total: 0, page: 1, pageCount: 1 });
     expect(findMany).not.toHaveBeenCalled();
   });
 });
@@ -185,25 +185,23 @@ describe("getCollection", () => {
     const collection = { id: "col_1", name: "React Patterns", description: null, isFavorite: false };
     findFirst.mockResolvedValue(collection);
 
-    await expect(getCollection("col_1")).resolves.toEqual(collection);
-    expect(findFirst).toHaveBeenCalledWith(expect.objectContaining({ where: { ...userScope, id: "col_1" } }));
+    await expect(getCollection(USER, "col_1")).resolves.toEqual(collection);
+    expect(findFirst).toHaveBeenCalledWith(expect.objectContaining({ where: { ...scope, id: "col_1" } }));
     expect(itemFindMany).not.toHaveBeenCalled();
   });
 
   it("returns null when the collection is missing or not owned", async () => {
     findFirst.mockResolvedValue(null);
-    await expect(getCollection("other_users_col")).resolves.toBeNull();
+    await expect(getCollection(USER, "other_users_col")).resolves.toBeNull();
   });
 });
 
 describe("createCollection", () => {
   it("creates the collection for the current user and returns it as an empty summary", async () => {
-    findUniqueOrThrow.mockResolvedValue({ id: "user_1" });
     create.mockResolvedValue({ id: "col_1", name: "React Patterns", description: "Hooks", isFavorite: false });
 
-    const collection = await createCollection({ name: "React Patterns", description: "Hooks" });
+    const collection = await createCollection(USER, { name: "React Patterns", description: "Hooks" });
 
-    expect(findUniqueOrThrow).toHaveBeenCalledWith(expect.objectContaining({ where: { email: DEMO_USER_EMAIL } }));
     expect(create).toHaveBeenCalledWith(
       expect.objectContaining({
         data: { name: "React Patterns", description: "Hooks", user: { connect: { id: "user_1" } } },
@@ -228,12 +226,12 @@ describe("getCollectionOptions", () => {
       { id: "col_2", name: "AI Workflows" },
     ]);
 
-    await expect(getCollectionOptions()).resolves.toEqual([
+    await expect(getCollectionOptions(USER)).resolves.toEqual([
       { id: "col_2", name: "AI Workflows" },
       { id: "col_3", name: "devOps" },
       { id: "col_1", name: "React Patterns" },
     ]);
-    expect(findMany).toHaveBeenCalledWith({ where: userScope, select: { id: true, name: true } });
+    expect(findMany).toHaveBeenCalledWith({ where: scope, select: { id: true, name: true } });
   });
 });
 
@@ -258,46 +256,46 @@ describe("ownsCollections", () => {
 describe("updateCollection", () => {
   it("updates the user's collection and returns its new fields", async () => {
     updateMany.mockResolvedValue({ count: 1 });
-    await expect(updateCollection("col_1", { name: "Renamed", description: null })).resolves.toEqual({
+    await expect(updateCollection(USER, "col_1", { name: "Renamed", description: null })).resolves.toEqual({
       id: "col_1",
       name: "Renamed",
       description: null,
     });
     expect(updateMany).toHaveBeenCalledWith({
-      where: { ...userScope, id: "col_1" },
+      where: { ...scope, id: "col_1" },
       data: { name: "Renamed", description: null },
     });
   });
 
   it("returns null when the collection is missing or not owned", async () => {
     updateMany.mockResolvedValue({ count: 0 });
-    await expect(updateCollection("other_col", { name: "X", description: null })).resolves.toBeNull();
+    await expect(updateCollection(USER, "other_col", { name: "X", description: null })).resolves.toBeNull();
   });
 });
 
 describe("deleteCollection", () => {
   it("deletes only the user's collection, never its items", async () => {
     deleteMany.mockResolvedValue({ count: 1 });
-    await expect(deleteCollection("col_1")).resolves.toBe(true);
-    expect(deleteMany).toHaveBeenCalledWith({ where: { ...userScope, id: "col_1" } });
+    await expect(deleteCollection(USER, "col_1")).resolves.toBe(true);
+    expect(deleteMany).toHaveBeenCalledWith({ where: { ...scope, id: "col_1" } });
     expect(itemDeleteMany).not.toHaveBeenCalled();
   });
 
   it("is false when the collection is missing or not owned", async () => {
     deleteMany.mockResolvedValue({ count: 0 });
-    await expect(deleteCollection("other_col")).resolves.toBe(false);
+    await expect(deleteCollection(USER, "other_col")).resolves.toBe(false);
   });
 });
 
 describe("setCollectionFavorite", () => {
   it("sets the flag only on the current user's collection", async () => {
     updateMany.mockResolvedValue({ count: 1 });
-    await expect(setCollectionFavorite("col_1", false)).resolves.toBe(true);
-    expect(updateMany).toHaveBeenCalledWith({ where: { ...userScope, id: "col_1" }, data: { isFavorite: false } });
+    await expect(setCollectionFavorite(USER, "col_1", false)).resolves.toBe(true);
+    expect(updateMany).toHaveBeenCalledWith({ where: { ...scope, id: "col_1" }, data: { isFavorite: false } });
   });
 
   it("is false when the collection is missing or not owned", async () => {
     updateMany.mockResolvedValue({ count: 0 });
-    await expect(setCollectionFavorite("other_col", true)).resolves.toBe(false);
+    await expect(setCollectionFavorite(USER, "other_col", true)).resolves.toBe(false);
   });
 });

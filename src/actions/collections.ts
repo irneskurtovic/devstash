@@ -11,7 +11,6 @@ import {
   setCollectionFavorite as setCollectionFavoriteRecord,
   updateCollection as updateCollectionRecord,
 } from "@/lib/db/collections";
-import { getCurrentItemOwnerId } from "@/lib/db/items";
 import { isProUser } from "@/lib/db/plan";
 import { canCreateCollection } from "@/lib/usage";
 import { firstIssueMessage, firstIssuePerField } from "@/lib/validations/errors";
@@ -57,13 +56,12 @@ export async function createCollection(data: CreateCollectionInput): Promise<Cre
   if (!parsed.success) return invalid(parsed.error);
 
   try {
-    // The plan is the signed-in user's; the limit counts the records' owner (see getCurrentItemOwnerId).
     const isPro = await isProUser(session.user.id);
-    if (!(await canCreateCollection(await getCurrentItemOwnerId(), isPro))) {
+    if (!(await canCreateCollection(session.user.id, isPro))) {
       return failure(PLAN_MESSAGES.collectionLimit);
     }
 
-    const collection = await createCollectionRecord(parsed.data);
+    const collection = await createCollectionRecord(session.user.id, parsed.data);
     return { success: true, data: collection, error: null };
   } catch (error) {
     console.error("Creating collection failed", error);
@@ -80,7 +78,7 @@ export async function updateCollection(id: string, data: UpdateCollectionInput):
   if (!parsed.success) return invalid(parsed.error);
 
   try {
-    const collection = await updateCollectionRecord(id, parsed.data);
+    const collection = await updateCollectionRecord(session.user.id, id, parsed.data);
     if (!collection) return failure("Collection not found.");
     return { success: true, data: collection, error: null };
   } catch (error) {
@@ -102,7 +100,7 @@ export async function deleteCollection(id: string): Promise<DeleteCollectionResu
   if (!isValidId(id)) return { success: false, data: null, error: "Collection not found." };
 
   try {
-    const deleted = await deleteCollectionRecord(id);
+    const deleted = await deleteCollectionRecord(session.user.id, id);
     if (!deleted) return { success: false, data: null, error: "Collection not found." };
     return { success: true, data: { id }, error: null };
   } catch (error) {
@@ -120,7 +118,7 @@ export async function setCollectionFavorite(id: string, isFavorite: boolean): Pr
   }
 
   try {
-    const updated = await setCollectionFavoriteRecord(id, isFavorite);
+    const updated = await setCollectionFavoriteRecord(session.user.id, id, isFavorite);
     if (!updated) return { success: false, data: null, error: "Collection not found." };
     return { success: true, data: { id, isFavorite }, error: null };
   } catch (error) {
@@ -141,7 +139,7 @@ export async function getCollectionOptions(): Promise<CollectionOptionsResult> {
   if (!session?.user?.id) return { success: false, data: null, error: "You're not signed in." };
 
   try {
-    const collections = await getCollectionOptionsRecord();
+    const collections = await getCollectionOptionsRecord(session.user.id);
     return { success: true, data: collections, error: null };
   } catch (error) {
     console.error("Loading collections failed", error);

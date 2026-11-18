@@ -7,7 +7,6 @@ import { ownsCollections } from "@/lib/db/collections";
 import {
   createItem as createItemRecord,
   deleteItem as deleteItemRecord,
-  getCurrentItemOwnerId,
   isFileKeyInUse,
   setItemFavorite as setItemFavoriteRecord,
   setItemPinned as setItemPinnedRecord,
@@ -57,15 +56,14 @@ const UPLOAD_MISSING = "Upload not found. Please upload the file again.";
 const COLLECTIONS_MISSING = "One or more collections could not be found.";
 
 // Collection ids come from the client, so each must be one of the current user's collections.
-async function ownsAllCollections(collectionIds: string[]): Promise<boolean> {
+async function ownsAllCollections(userId: string, collectionIds: string[]): Promise<boolean> {
   if (collectionIds.length === 0) return true;
-  return ownsCollections(await getCurrentItemOwnerId(), collectionIds);
+  return ownsCollections(userId, collectionIds);
 }
 
 // Checks an uploaded R2 object belongs to the current user, was uploaded as this type and isn't
 // already used by another item. Size and name come from R2, not the client.
-async function resolveUploadedFile(typeName: string, key: string): Promise<UploadedFile | null> {
-  const userId = await getCurrentItemOwnerId();
+async function resolveUploadedFile(userId: string, typeName: string, key: string): Promise<UploadedFile | null> {
   if (!isOwnedFileKey(userId, key)) return null;
   if (await isFileKeyInUse(key)) return null;
   const info = await getFileInfo(key);
@@ -84,23 +82,22 @@ export async function createItem(data: CreateItemInput): Promise<CreateItemResul
 
   try {
     const { typeName, fileKey, collectionIds } = parsed.data;
-    // The plan is the signed-in user's; the limit counts the records' owner (see getCurrentItemOwnerId).
     const isPro = await isProUser(session.user.id);
     if (isUploadItemType(typeName) && !isPro) return failure(PLAN_MESSAGES.uploadsRequirePro);
-    if (!(await canCreateItem(await getCurrentItemOwnerId(), isPro))) return failure(PLAN_MESSAGES.itemLimit);
+    if (!(await canCreateItem(session.user.id, isPro))) return failure(PLAN_MESSAGES.itemLimit);
 
-    if (!(await ownsAllCollections(collectionIds))) {
+    if (!(await ownsAllCollections(session.user.id, collectionIds))) {
       return failure(COLLECTIONS_MISSING, { collectionIds: COLLECTIONS_MISSING });
     }
 
     let file: UploadedFile | undefined;
     if (isUploadItemType(typeName) && fileKey) {
-      const uploaded = await resolveUploadedFile(typeName, fileKey);
+      const uploaded = await resolveUploadedFile(session.user.id, typeName, fileKey);
       if (!uploaded) return failure(UPLOAD_MISSING, { fileKey: UPLOAD_MISSING });
       file = uploaded;
     }
 
-    const item = await createItemRecord(parsed.data, file);
+    const item = await createItemRecord(session.user.id, parsed.data, file);
     return { success: true, data: item, error: null };
   } catch (error) {
     console.error("Creating item failed", error);
@@ -120,11 +117,11 @@ export async function updateItem(itemId: string, data: UpdateItemInput): Promise
   }
 
   try {
-    if (!(await ownsAllCollections(parsed.data.collectionIds))) {
+    if (!(await ownsAllCollections(session.user.id, parsed.data.collectionIds))) {
       return failure(COLLECTIONS_MISSING, { collectionIds: COLLECTIONS_MISSING });
     }
 
-    const item = await updateItemRecord(itemId, parsed.data);
+    const item = await updateItemRecord(session.user.id, itemId, parsed.data);
     if (!item) return failure("Item not found.");
     return { success: true, data: item, error: null };
   } catch (error) {
@@ -157,7 +154,7 @@ export async function deleteItem(itemId: string): Promise<DeleteItemResult> {
   }
 
   try {
-    const deleted = await deleteItemRecord(itemId);
+    const deleted = await deleteItemRecord(session.user.id, itemId);
     if (!deleted) return { success: false, data: null, error: "Item not found." };
     if (deleted.fileKey) await removeStoredFile(deleted.fileKey);
     return { success: true, data: { id: itemId }, error: null };
@@ -177,7 +174,7 @@ export async function setItemFavorite(itemId: string, isFavorite: boolean): Prom
   }
 
   try {
-    const updated = await setItemFavoriteRecord(itemId, isFavorite);
+    const updated = await setItemFavoriteRecord(session.user.id, itemId, isFavorite);
     if (!updated) return { success: false, data: null, error: "Item not found." };
     return { success: true, data: { id: itemId, isFavorite }, error: null };
   } catch (error) {
@@ -196,7 +193,7 @@ export async function toggleItemPin(itemId: string, isPinned: boolean): Promise<
   }
 
   try {
-    const updated = await setItemPinnedRecord(itemId, isPinned);
+    const updated = await setItemPinnedRecord(session.user.id, itemId, isPinned);
     if (!updated) return { success: false, data: null, error: "Item not found." };
     return { success: true, data: { id: itemId, isPinned }, error: null };
   } catch (error) {
