@@ -7,12 +7,13 @@ import {
   deleteItem as deleteItemRecord,
   getCurrentItemOwnerId,
   isFileKeyInUse,
+  setItemFavorite as setItemFavoriteRecord,
   updateItem as updateItemRecord,
 } from "@/lib/db/items";
 import { deleteFile, getFileInfo } from "@/lib/r2";
 import type { ItemDetail } from "@/types/item";
 
-import { createItem, deleteItem, updateItem } from "./items";
+import { createItem, deleteItem, setItemFavorite, updateItem } from "./items";
 
 vi.mock("@/auth", () => ({ auth: vi.fn() }));
 vi.mock("@/lib/db/items", () => ({
@@ -21,6 +22,7 @@ vi.mock("@/lib/db/items", () => ({
   deleteItem: vi.fn(),
   getCurrentItemOwnerId: vi.fn(),
   isFileKeyInUse: vi.fn(),
+  setItemFavorite: vi.fn(),
 }));
 vi.mock("@/lib/db/collections", () => ({ ownsCollections: vi.fn() }));
 vi.mock("@/lib/r2", async (importOriginal) => ({
@@ -38,6 +40,7 @@ const mockOwnerId = vi.mocked(getCurrentItemOwnerId);
 const mockKeyInUse = vi.mocked(isFileKeyInUse);
 const mockFileInfo = vi.mocked(getFileInfo);
 const mockDeleteFile = vi.mocked(deleteFile);
+const mockSetFavorite = vi.mocked(setItemFavoriteRecord);
 const mockOwnsCollections = vi.mocked(ownsCollections);
 const signedIn = () => mockAuth.mockResolvedValue({ user: { id: "user_1" }, expires: "" });
 
@@ -319,5 +322,54 @@ describe("createItem action", () => {
     mockCreate.mockRejectedValue(new Error("db down"));
     const result = await createItem(newItem);
     expect(result).toMatchObject({ success: false, data: null, error: "Couldn't create the item. Please try again." });
+  });
+});
+
+describe("setItemFavorite action", () => {
+  it("rejects signed-out users without touching the database", async () => {
+    mockAuth.mockResolvedValue(null);
+    await expect(setItemFavorite("item_1", true)).resolves.toEqual({
+      success: false,
+      data: null,
+      error: "You're not signed in.",
+    });
+    expect(mockSetFavorite).not.toHaveBeenCalled();
+  });
+
+  it("rejects an empty id or a non-boolean value", async () => {
+    mockAuth.mockResolvedValue({ user: { id: "user_1" }, expires: "" });
+    await expect(setItemFavorite("", true)).resolves.toMatchObject({ success: false, error: "Item not found." });
+    await expect(setItemFavorite("item_1", "yes" as unknown as boolean)).resolves.toMatchObject({
+      success: false,
+      error: "Item not found.",
+    });
+    expect(mockSetFavorite).not.toHaveBeenCalled();
+  });
+
+  it("sets the requested value and returns it", async () => {
+    mockAuth.mockResolvedValue({ user: { id: "user_1" }, expires: "" });
+    mockSetFavorite.mockResolvedValue(true);
+    await expect(setItemFavorite("item_1", false)).resolves.toEqual({
+      success: true,
+      data: { id: "item_1", isFavorite: false },
+      error: null,
+    });
+    expect(mockSetFavorite).toHaveBeenCalledWith("item_1", false);
+  });
+
+  it("reports a missing or unowned item", async () => {
+    mockAuth.mockResolvedValue({ user: { id: "user_1" }, expires: "" });
+    mockSetFavorite.mockResolvedValue(false);
+    await expect(setItemFavorite("other_item", true)).resolves.toMatchObject({ success: false, error: "Item not found." });
+  });
+
+  it("returns a friendly error when the database fails", async () => {
+    mockAuth.mockResolvedValue({ user: { id: "user_1" }, expires: "" });
+    mockSetFavorite.mockRejectedValue(new Error("db down"));
+    await expect(setItemFavorite("item_1", true)).resolves.toEqual({
+      success: false,
+      data: null,
+      error: "Couldn't update favorites. Please try again.",
+    });
   });
 });

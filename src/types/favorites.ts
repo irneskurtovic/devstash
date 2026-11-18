@@ -10,3 +10,10 @@ export interface FavoriteItem extends ItemSummary {
 export interface FavoriteCollection extends CollectionSummary {
   favoritedAt: Date;
 }
+
+// Result of the favorite toggle server actions.
+export interface FavoriteResult {
+  success: boolean;
+  data: { id: string; isFavorite: boolean } | null;
+  error: string | null;
+}

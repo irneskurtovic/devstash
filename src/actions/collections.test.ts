@@ -5,17 +5,25 @@ import {
   createCollection as createCollectionRecord,
   deleteCollection as deleteCollectionRecord,
   getCollectionOptions as getCollectionOptionsRecord,
+  setCollectionFavorite as setCollectionFavoriteRecord,
   updateCollection as updateCollectionRecord,
 } from "@/lib/db/collections";
 import type { CollectionSummary } from "@/types/collection";
 
-import { createCollection, deleteCollection, getCollectionOptions, updateCollection } from "./collections";
+import {
+  createCollection,
+  deleteCollection,
+  getCollectionOptions,
+  setCollectionFavorite,
+  updateCollection,
+} from "./collections";
 
 vi.mock("@/auth", () => ({ auth: vi.fn() }));
 vi.mock("@/lib/db/collections", () => ({
   createCollection: vi.fn(),
   deleteCollection: vi.fn(),
   getCollectionOptions: vi.fn(),
+  setCollectionFavorite: vi.fn(),
   updateCollection: vi.fn(),
 }));
 
@@ -25,6 +33,7 @@ const mockCreate = vi.mocked(createCollectionRecord);
 const mockOptions = vi.mocked(getCollectionOptionsRecord);
 const mockUpdate = vi.mocked(updateCollectionRecord);
 const mockDelete = vi.mocked(deleteCollectionRecord);
+const mockSetFavorite = vi.mocked(setCollectionFavoriteRecord);
 const signedIn = () => mockAuth.mockResolvedValue({ user: { id: "user_1" }, expires: "" });
 
 const created: CollectionSummary = {
@@ -194,6 +203,57 @@ describe("deleteCollection action", () => {
     await expect(deleteCollection("col_1")).resolves.toMatchObject({
       success: false,
       error: "Couldn't delete the collection. Please try again.",
+    });
+  });
+});
+
+describe("setCollectionFavorite action", () => {
+  it("rejects signed-out users without touching the database", async () => {
+    mockAuth.mockResolvedValue(null);
+    await expect(setCollectionFavorite("col_1", true)).resolves.toEqual({
+      success: false,
+      data: null,
+      error: "You're not signed in.",
+    });
+    expect(mockSetFavorite).not.toHaveBeenCalled();
+  });
+
+  it("rejects an empty id or a non-boolean value", async () => {
+    signedIn();
+    await expect(setCollectionFavorite("", true)).resolves.toMatchObject({ error: "Collection not found." });
+    await expect(setCollectionFavorite("col_1", 1 as unknown as boolean)).resolves.toMatchObject({
+      error: "Collection not found.",
+    });
+    expect(mockSetFavorite).not.toHaveBeenCalled();
+  });
+
+  it("sets the requested value and returns it", async () => {
+    signedIn();
+    mockSetFavorite.mockResolvedValue(true);
+    await expect(setCollectionFavorite("col_1", true)).resolves.toEqual({
+      success: true,
+      data: { id: "col_1", isFavorite: true },
+      error: null,
+    });
+    expect(mockSetFavorite).toHaveBeenCalledWith("col_1", true);
+  });
+
+  it("reports a missing or unowned collection", async () => {
+    signedIn();
+    mockSetFavorite.mockResolvedValue(false);
+    await expect(setCollectionFavorite("other_col", false)).resolves.toMatchObject({
+      success: false,
+      error: "Collection not found.",
+    });
+  });
+
+  it("returns a friendly error when the database fails", async () => {
+    signedIn();
+    mockSetFavorite.mockRejectedValue(new Error("db down"));
+    await expect(setCollectionFavorite("col_1", true)).resolves.toEqual({
+      success: false,
+      data: null,
+      error: "Couldn't update favorites. Please try again.",
     });
   });
 });

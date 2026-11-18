@@ -58,6 +58,11 @@ export function ItemDrawerProvider({ children }: { children: React.ReactNode }) 
     setDetail(item);
   }, []);
 
+  const handleFavoriteChange = useCallback((isFavorite: boolean) => {
+    setSummary((current) => (current ? { ...current, isFavorite } : current));
+    setDetail((current) => (current ? { ...current, isFavorite } : current));
+  }, []);
+
   const handleItemDeleted = useCallback(() => {
     handleOpenChange(false);
   }, [handleOpenChange]);
@@ -76,6 +81,7 @@ export function ItemDrawerProvider({ children }: { children: React.ReactNode }) 
         error={error}
         onItemUpdated={handleItemUpdated}
         onItemDeleted={handleItemDeleted}
+        onFavoriteChange={handleFavoriteChange}
       />
     </ItemDrawerContext.Provider>
   );

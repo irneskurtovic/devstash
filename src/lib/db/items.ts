@@ -268,6 +268,12 @@ export async function updateItem(id: string, data: UpdateItemData): Promise<Item
   return toItemDetail(item);
 }
 
+// Sets the favorite flag on one of the current user's items; whether a row was updated.
+export async function setItemFavorite(id: string, isFavorite: boolean): Promise<boolean> {
+  const { count } = await prisma.item.updateMany({ where: { ...userScope, id }, data: { isFavorite } });
+  return count > 0;
+}
+
 // Deletes the item only if the current user owns it; collection and tag links cascade.
 // Returns null when no matching item exists, otherwise the R2 key of its file (if any) to clean up.
 export async function deleteItem(id: string): Promise<{ fileKey: string | null } | null> {

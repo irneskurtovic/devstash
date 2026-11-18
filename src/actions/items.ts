@@ -9,6 +9,7 @@ import {
   deleteItem as deleteItemRecord,
   getCurrentItemOwnerId,
   isFileKeyInUse,
+  setItemFavorite as setItemFavoriteRecord,
   updateItem as updateItemRecord,
   type UploadedFile,
 } from "@/lib/db/items";
@@ -21,6 +22,7 @@ import {
   type CreateItemInput,
   type UpdateItemInput,
 } from "@/lib/validations/items";
+import type { FavoriteResult } from "@/types/favorites";
 import type { ItemDetail } from "@/types/item";
 
 type FieldErrors<T> = Partial<Record<keyof T, string>>;
@@ -153,5 +155,24 @@ export async function deleteItem(itemId: string): Promise<DeleteItemResult> {
   } catch (error) {
     console.error("Deleting item failed", error);
     return { success: false, data: null, error: "Couldn't delete the item. Please try again." };
+  }
+}
+
+// Sets (rather than flips) the flag, so a repeated or delayed request can't undo the user's choice.
+export async function setItemFavorite(itemId: string, isFavorite: boolean): Promise<FavoriteResult> {
+  const session = await auth();
+  if (!session?.user?.id) return { success: false, data: null, error: "You're not signed in." };
+
+  if (typeof itemId !== "string" || itemId.length === 0 || typeof isFavorite !== "boolean") {
+    return { success: false, data: null, error: "Item not found." };
+  }
+
+  try {
+    const updated = await setItemFavoriteRecord(itemId, isFavorite);
+    if (!updated) return { success: false, data: null, error: "Item not found." };
+    return { success: true, data: { id: itemId, isFavorite }, error: null };
+  } catch (error) {
+    console.error("Updating item favorite failed", error);
+    return { success: false, data: null, error: "Couldn't update favorites. Please try again." };
   }
 }

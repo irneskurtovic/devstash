@@ -4,13 +4,14 @@ const findFirst = vi.fn();
 const findMany = vi.fn();
 const update = vi.fn();
 const deleteMany = vi.fn();
+const updateMany = vi.fn();
 const create = vi.fn();
 const count = vi.fn();
 const findUniqueOrThrow = vi.fn();
 const findFirstOrThrow = vi.fn();
 vi.mock("@/lib/prisma", () => ({
   prisma: {
-    item: { findFirst, findMany, update, deleteMany, create, count },
+    item: { findFirst, findMany, update, updateMany, deleteMany, create, count },
     user: { findUniqueOrThrow },
     itemType: { findFirstOrThrow },
   },
@@ -26,6 +27,7 @@ const {
   getItemsInCollection,
   getSearchItems,
   isFileKeyInUse,
+  setItemFavorite,
   updateItem,
 } = await import("@/lib/db/items");
 const { DEMO_USER_EMAIL, userScope } = await import("@/lib/db/current-user");
@@ -482,5 +484,18 @@ describe("getSearchItems", () => {
     ]);
     const results = await getSearchItems();
     expect(results.map(({ preview }) => preview)).toEqual(["https://example.com", "notes.pdf", null]);
+  });
+});
+
+describe("setItemFavorite", () => {
+  it("sets the flag only on the current user's item", async () => {
+    updateMany.mockReset().mockResolvedValue({ count: 1 });
+    await expect(setItemFavorite("item_1", true)).resolves.toBe(true);
+    expect(updateMany).toHaveBeenCalledWith({ where: { ...userScope, id: "item_1" }, data: { isFavorite: true } });
+  });
+
+  it("is false when the item is missing or not owned", async () => {
+    updateMany.mockReset().mockResolvedValue({ count: 0 });
+    await expect(setItemFavorite("other_users_item", false)).resolves.toBe(false);
   });
 });

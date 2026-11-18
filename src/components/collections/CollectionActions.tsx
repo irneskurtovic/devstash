@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { MoreHorizontal, Pencil, Star, Trash2 } from "lucide-react";
 
+import { setCollectionFavorite } from "@/actions/collections";
 import { DeleteCollectionDialog } from "@/components/collections/DeleteCollectionDialog";
 import { EditCollectionDialog } from "@/components/collections/EditCollectionDialog";
 import { Button } from "@/components/ui/button";
@@ -13,6 +14,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { useFavoriteToggle } from "@/hooks/use-favorite-toggle";
 import { cn } from "@/lib/utils";
 import type { CollectionMeta } from "@/types/collection";
 
@@ -25,12 +27,16 @@ interface CollectionActionsProps {
   className?: string;
 }
 
-// Favorite, Edit and Delete for a collection. Favorite only displays state for now.
+// Favorite, Edit and Delete for a collection.
 export function CollectionActions({ collection, variant, redirectOnDelete, className }: CollectionActionsProps) {
   const [editOpen, setEditOpen] = useState(false);
   const [editKey, setEditKey] = useState(0);
   const [deleteOpen, setDeleteOpen] = useState(false);
-  const { isFavorite } = collection;
+  const favorite = useFavoriteToggle({
+    isFavorite: collection.isFavorite,
+    save: (isFavorite) => setCollectionFavorite(collection.id, isFavorite),
+  });
+  const { isFavorite } = favorite;
 
   function openEdit() {
     setEditKey((key) => key + 1);
@@ -45,6 +51,8 @@ export function CollectionActions({ collection, variant, redirectOnDelete, class
             variant="ghost"
             size="sm"
             aria-pressed={isFavorite}
+            onClick={favorite.toggle}
+            disabled={favorite.pending}
             className={cn(isFavorite && "text-yellow-400 hover:text-yellow-400")}
           >
             <Star className={cn(isFavorite && "fill-yellow-400")} />
@@ -83,7 +91,7 @@ export function CollectionActions({ collection, variant, redirectOnDelete, class
               <Pencil />
               Edit
             </DropdownMenuItem>
-            <DropdownMenuItem>
+            <DropdownMenuItem onClick={favorite.toggle} disabled={favorite.pending}>
               <Star className={cn(isFavorite && "fill-yellow-400 text-yellow-400")} />
               {isFavorite ? "Unfavorite" : "Favorite"}
             </DropdownMenuItem>
