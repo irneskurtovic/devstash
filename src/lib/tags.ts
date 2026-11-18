@@ -6,3 +6,10 @@ export function parseTags(input: string): string[] {
     .filter((tag) => tag.length > 0);
   return [...new Set(tags)];
 }
+
+// Appends a tag to comma-separated tag text, unless it's already there (case-insensitive).
+export function appendTag(input: string, tag: string): string {
+  const tags = parseTags(input);
+  if (tags.some((existing) => existing.toLowerCase() === tag.toLowerCase())) return input;
+  return [...tags, tag].join(", ");
+}

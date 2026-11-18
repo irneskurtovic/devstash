@@ -9,6 +9,7 @@ const COLLECTION_LIMIT_REACHED = `You've reached the Free limit of ${MAX_COLLECT
 
 export const PLAN_MESSAGES = {
   uploadsRequirePro: "File and image uploads require Pro.",
+  aiRequiresPro: "AI features require Pro.",
   // Shown in the dialogs, followed by an "Upgrade in Settings" link.
   itemLimitReached: ITEM_LIMIT_REACHED,
   collectionLimitReached: COLLECTION_LIMIT_REACHED,

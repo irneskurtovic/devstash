@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { getClientIp, rateLimitKey, rateLimitMessage, retryAfterSeconds } from "./rate-limit";
+import { getClientIp, rateLimit, rateLimitKey, rateLimitMessage, retryAfterSeconds } from "./rate-limit";
 
 describe("getClientIp", () => {
   it("uses the first x-forwarded-for address", () => {
@@ -41,5 +41,26 @@ describe("retry timing", () => {
   it("formats the wait in minutes", () => {
     expect(rateLimitMessage(now + 30_000)).toBe("Too many attempts. Please try again in 1 minute.");
     expect(rateLimitMessage(now + 14 * 60_000 + 1)).toBe("Too many attempts. Please try again in 15 minutes.");
+  });
+});
+
+// Upstash isn't configured in tests, so these exercise the "limiter unavailable" path.
+describe("rateLimit without Upstash", () => {
+  it("fails open by default", async () => {
+    vi.stubEnv("NODE_ENV", "production");
+    expect(await rateLimit("login", "key")).toMatchObject({ success: true });
+  });
+
+  it("fails closed in production when asked to", async () => {
+    vi.stubEnv("NODE_ENV", "production");
+    expect(await rateLimit("aiTags", "user_1", { failClosed: true })).toMatchObject({
+      success: false,
+      unavailable: true,
+    });
+  });
+
+  it("still fails open outside production for fail-closed rules", async () => {
+    vi.stubEnv("NODE_ENV", "development");
+    expect(await rateLimit("aiTags", "user_1", { failClosed: true })).toMatchObject({ success: true });
   });
 });
