@@ -1,6 +1,7 @@
 "use client";
 
-import { AiTagSuggestions } from "@/components/items/AiTagSuggestions";
+import { AiDescriptionButton } from "@/components/items/AiDescriptionButton";
+import { SuggestTagsButton, TagSuggestionList, useTagSuggestions } from "@/components/items/AiTagSuggestions";
 import { CodeEditor } from "@/components/items/CodeEditor";
 import { ItemFormField as Field } from "@/components/items/ItemFormField";
 import { LanguageSelect } from "@/components/items/LanguageSelect";
@@ -30,6 +31,8 @@ interface ItemFieldsProps {
   // Prefix for input ids (from useId), so labels and error messages link to their inputs.
   formId: string;
   autoFocusTitle?: boolean;
+  // Uploaded file's name (file and image items), used by the AI description.
+  fileName?: string | null;
 }
 
 // Id of a form field's input; its error message uses the same id with an "-error" suffix.
@@ -38,8 +41,9 @@ export function itemFieldId(formId: string, name: string): string {
 }
 
 // The editable item fields shared by the create and edit forms. Which ones show depends on the type.
-export function ItemFields({ typeName, values, onChange, errors, formId, autoFocusTitle }: ItemFieldsProps) {
+export function ItemFields({ typeName, values, onChange, errors, formId, autoFocusTitle, fileName }: ItemFieldsProps) {
   const fields = editableItemFields(typeName);
+  const tagSuggestions = useTagSuggestions(typeName, values);
   const fieldId = (name: ItemFieldName) => itemFieldId(formId, name);
   const errorId = (name: ItemFieldName) => (errors[name] ? `${fieldId(name)}-error` : undefined);
   const inputProps = (name: ItemFieldName) => ({
@@ -55,7 +59,19 @@ export function ItemFields({ typeName, values, onChange, errors, formId, autoFoc
         <Input {...inputProps("title")} required autoFocus={autoFocusTitle} />
       </Field>
 
-      <Field id={fieldId("description")} label="Description" error={errors.description}>
+      <Field
+        id={fieldId("description")}
+        label="Description"
+        error={errors.description}
+        action={
+          <AiDescriptionButton
+            typeName={typeName}
+            values={values}
+            fileName={fileName}
+            onGenerated={(description) => onChange("description", description)}
+          />
+        }
+      >
         <Textarea {...inputProps("description")} rows={2} />
       </Field>
 
@@ -99,12 +115,16 @@ export function ItemFields({ typeName, values, onChange, errors, formId, autoFoc
         </Field>
       )}
 
-      <Field id={fieldId("tags")} label="Tags" error={errors.tags}>
+      <Field
+        id={fieldId("tags")}
+        label="Tags"
+        error={errors.tags}
+        action={<SuggestTagsButton suggestions={tagSuggestions} />}
+      >
         <Input {...inputProps("tags")} placeholder="react, hooks, auth" />
         <p className="text-xs text-muted-foreground">Separate tags with commas.</p>
-        <AiTagSuggestions
-          typeName={typeName}
-          values={values}
+        <TagSuggestionList
+          suggestions={tagSuggestions}
           onAccept={(tag) => onChange("tags", appendTag(values.tags, tag))}
         />
       </Field>

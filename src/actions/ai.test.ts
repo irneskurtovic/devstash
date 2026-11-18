@@ -6,7 +6,7 @@ import { getOpenAI } from "@/lib/ai/openai";
 import { isProUser } from "@/lib/db/plan";
 import { rateLimit, type RateLimitResult } from "@/lib/rate-limit";
 
-import { generateAutoTags } from "./ai";
+import { generateAutoTags, generateDescription } from "./ai";
 
 vi.mock("@/auth", () => ({ auth: vi.fn() }));
 vi.mock("@/lib/db/plan", () => ({ isProUser: vi.fn() }));
@@ -133,5 +133,67 @@ describe("generateAutoTags", () => {
       success: false,
       error: "AI features are temporarily unavailable. Please try again later.",
     });
+  });
+});
+
+describe("generateDescription", () => {
+  const draft = { typeName: "snippet", title: "useDebounce hook", content: "const x = 1;", tags: ["react"] };
+
+  beforeEach(() => {
+    mockCreate.mockResolvedValue(reply('  "Debounces a value.\nUseful for search inputs."  '));
+  });
+
+  it("returns a cleaned description using the summary rate limit", async () => {
+    const result = await generateDescription(draft);
+
+    expect(result).toEqual({ success: true, data: "Debounces a value. Useful for search inputs.", error: null });
+    expect(mockRateLimit).toHaveBeenNthCalledWith(1, "aiSummary", "user_1", { failClosed: true });
+    expect(mockRateLimit).toHaveBeenNthCalledWith(2, "aiDaily", "global", { failClosed: true });
+    const request = mockCreate.mock.calls[0][0];
+    expect(request).toMatchObject({ model: "test-model", reasoning: { effort: "none" }, store: false, max_output_tokens: 300 });
+    expect(request.text).toBeUndefined();
+    expect(request.input).toContain("<item_title>\nuseDebounce hook\n</item_title>");
+  });
+
+  it("works for a file with only a file name", async () => {
+    const result = await generateDescription({ typeName: "file", title: "", fileName: "report.pdf", tags: [] });
+    expect(result.success).toBe(true);
+    expect(mockCreate.mock.calls[0][0].input).toContain("<item_file_name>\nreport.pdf\n</item_file_name>");
+  });
+
+  it("rejects signed-out and Free users before calling OpenAI", async () => {
+    mockAuth.mockResolvedValueOnce(null);
+    expect(await generateDescription(draft)).toMatchObject({ success: false, error: "You're not signed in." });
+
+    mockIsPro.mockResolvedValueOnce(false);
+    expect(await generateDescription(draft)).toMatchObject({ success: false, code: "pro_required" });
+    expect(mockRateLimit).not.toHaveBeenCalled();
+    expect(mockCreate).not.toHaveBeenCalled();
+  });
+
+  it("validates input before rate limiting", async () => {
+    const result = await generateDescription({ ...draft, title: " " });
+    expect(result).toMatchObject({ success: false, error: "Add a title first" });
+    expect(mockRateLimit).not.toHaveBeenCalled();
+  });
+
+  it("returns the per-user limit message without calling OpenAI", async () => {
+    mockRateLimit.mockResolvedValueOnce({ success: false, remaining: 0, reset: Date.now() + 60_000 });
+    expect(await generateDescription(draft)).toMatchObject({ success: false, code: "rate_limited" });
+    expect(mockCreate).not.toHaveBeenCalled();
+  });
+
+  it("fails on empty or incomplete replies", async () => {
+    const noDescription = { success: false, error: "Couldn't generate a description for this item." };
+    mockCreate.mockResolvedValueOnce(reply("   "));
+    expect(await generateDescription(draft)).toMatchObject(noDescription);
+    mockCreate.mockResolvedValueOnce(reply("Debounces a", "incomplete"));
+    expect(await generateDescription(draft)).toMatchObject(noDescription);
+  });
+
+  it("maps OpenAI errors to friendly messages", async () => {
+    mockCreate.mockRejectedValueOnce(new OpenAI.APIError(500, undefined, "internal details", new Headers()));
+    const result = await generateDescription(draft);
+    expect(result.error).toBe("The AI service had a problem. Please try again.");
   });
 });

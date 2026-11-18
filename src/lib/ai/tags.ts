@@ -1,9 +1,8 @@
 import { z } from "zod";
 
+import { formatPromptFields, truncateContent } from "@/lib/ai/prompt";
 import { ITEM_FIELD_LIMITS } from "@/lib/validations/items";
 
-// Only this much item content is sent to the model.
-export const AI_CONTENT_LIMIT = 2_000;
 export const MAX_TAG_SUGGESTIONS = 5;
 
 export const TAG_INSTRUCTIONS = [
@@ -26,15 +25,11 @@ export interface TagPromptItem {
   tags: string[];
 }
 
-export function truncateContent(content: string, limit = AI_CONTENT_LIMIT): string {
-  return content.length > limit ? `${content.slice(0, limit)}\n…[truncated]` : content;
-}
-
 // JSON mode requires the word "json" in the input itself (instructions don't count).
 const TAG_REQUEST = "Suggest tags for this item. Reply in JSON.";
 
 export function formatTagPrompt(item: TagPromptItem): string {
-  const fields: [string, string | null | undefined][] = [
+  const blocks = formatPromptFields([
     ["item_type", item.typeName],
     ["item_title", item.title],
     ["item_description", item.description],
@@ -42,10 +37,7 @@ export function formatTagPrompt(item: TagPromptItem): string {
     ["item_url", item.url],
     ["item_content", item.content ? truncateContent(item.content) : null],
     ["existing_tags", item.tags.join(", ")],
-  ];
-  const blocks = fields
-    .filter(([, value]) => value && value.trim())
-    .map(([name, value]) => `<${name}>\n${value}\n</${name}>`);
+  ]);
   return [TAG_REQUEST, ...blocks].join("\n");
 }
 
