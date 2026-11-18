@@ -5,6 +5,7 @@ import { Copy, Download, Pencil, Pin, Star } from "lucide-react";
 import { setItemFavorite, toggleItemPin } from "@/actions/items";
 import { DeleteItemDialog } from "@/components/items/DeleteItemDialog";
 import { Button } from "@/components/ui/button";
+import { useWorkspace } from "@/components/workspace/WorkspaceProvider";
 import { useFavoriteToggle } from "@/hooks/use-favorite-toggle";
 import { useOptimisticToggle } from "@/hooks/use-optimistic-toggle";
 import { copyToClipboard } from "@/lib/clipboard";
@@ -49,6 +50,7 @@ export function ItemDrawerActions({
     onSaved: onPinChange,
     messages: PIN_MESSAGES,
   });
+  const { readOnly } = useWorkspace();
   const copyText = detail ? getItemCopyText(detail) : null;
   const downloadUrl = detail?.contentType === "FILE" ? detail.fileUrl : null;
 
@@ -59,21 +61,26 @@ export function ItemDrawerActions({
 
   return (
     <div className="flex items-center gap-1 border-b px-4 pb-4">
-      <Button
-        variant="ghost"
-        size="sm"
-        aria-pressed={favorite.isFavorite}
-        onClick={favorite.toggle}
-        disabled={favorite.pending}
-        className={cn(TOUCH_TARGET, favorite.isFavorite && "text-yellow-400 hover:text-yellow-400")}
-      >
-        <Star className={cn(favorite.isFavorite && "fill-yellow-400")} />
-        Favorite
-      </Button>
-      <Button variant="ghost" size="sm" className={TOUCH_TARGET} aria-pressed={pin.value} onClick={pin.toggle} disabled={pin.pending}>
-        <Pin className={cn(pin.value && "fill-current")} />
-        Pin
-      </Button>
+      {/* The read-only demo keeps only Copy and Download. */}
+      {!readOnly && (
+        <>
+          <Button
+            variant="ghost"
+            size="sm"
+            aria-pressed={favorite.isFavorite}
+            onClick={favorite.toggle}
+            disabled={favorite.pending}
+            className={cn(TOUCH_TARGET, favorite.isFavorite && "text-yellow-400 hover:text-yellow-400")}
+          >
+            <Star className={cn(favorite.isFavorite && "fill-yellow-400")} />
+            Favorite
+          </Button>
+          <Button variant="ghost" size="sm" className={TOUCH_TARGET} aria-pressed={pin.value} onClick={pin.toggle} disabled={pin.pending}>
+            <Pin className={cn(pin.value && "fill-current")} />
+            Pin
+          </Button>
+        </>
+      )}
       <Button variant="ghost" size="sm" className={TOUCH_TARGET} onClick={handleCopy} disabled={!copyText}>
         <Copy />
         Copy
@@ -84,13 +91,15 @@ export function ItemDrawerActions({
           Download
         </Button>
       )}
-      <div className="ml-auto flex items-center gap-1">
-        <Button variant="ghost" size="sm" className={TOUCH_TARGET} onClick={onEdit} disabled={!detail}>
-          <Pencil />
-          Edit
-        </Button>
-        <DeleteItemDialog itemId={summary.id} title={summary.title} onDeleted={onDeleted} />
-      </div>
+      {!readOnly && (
+        <div className="ml-auto flex items-center gap-1">
+          <Button variant="ghost" size="sm" className={TOUCH_TARGET} onClick={onEdit} disabled={!detail}>
+            <Pencil />
+            Edit
+          </Button>
+          <DeleteItemDialog itemId={summary.id} title={summary.title} onDeleted={onDeleted} />
+        </div>
+      )}
     </div>
   );
 }

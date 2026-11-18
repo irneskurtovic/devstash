@@ -289,3 +289,41 @@ describe("setCollectionFavorite action", () => {
     });
   });
 });
+
+// The /demo showcase is read-only: every write is scoped to the session user, so guests (no session)
+// and other users can never change demo-owned collections.
+describe("demo-owned collections", () => {
+  const demoCollectionId = "demo_col";
+
+  it("are never written for signed-out guests", async () => {
+    mockAuth.mockResolvedValue(null);
+    const results = await Promise.all([
+      updateCollection(demoCollectionId, { name: "Renamed" }),
+      deleteCollection(demoCollectionId),
+      setCollectionFavorite(demoCollectionId, true),
+    ]);
+    for (const result of results) expect(result).toMatchObject({ success: false, error: "You're not signed in." });
+    expect(mockUpdate).not.toHaveBeenCalled();
+    expect(mockDelete).not.toHaveBeenCalled();
+    expect(mockSetFavorite).not.toHaveBeenCalled();
+  });
+
+  it("are only looked up among another signed-in user's own collections, so they're not found", async () => {
+    signedIn();
+    mockUpdate.mockResolvedValue(null);
+    mockDelete.mockResolvedValue(false);
+    mockSetFavorite.mockResolvedValue(false);
+
+    const results = await Promise.all([
+      updateCollection(demoCollectionId, { name: "Renamed" }),
+      deleteCollection(demoCollectionId),
+      setCollectionFavorite(demoCollectionId, true),
+    ]);
+
+    for (const result of results) expect(result).toMatchObject({ success: false, error: "Collection not found." });
+    for (const mock of [mockUpdate, mockDelete, mockSetFavorite]) {
+      expect(mock.mock.calls[0][0]).toBe("user_1");
+      expect(mock.mock.calls[0][1]).toBe(demoCollectionId);
+    }
+  });
+});

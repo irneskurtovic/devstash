@@ -1,18 +1,15 @@
 import { NextResponse } from "next/server";
 
-import { auth } from "@/auth";
 import { errorResponse } from "@/lib/api-response";
 import { getItemDetail } from "@/lib/db/items";
+import { loadReadableItem } from "@/lib/item-access";
 
+// Full item for the drawer: the signed-in user's own items, plus demo-owned items for everyone
+// (the public /demo showcase). Anything else is a 404, signed in or not.
 export async function GET(_request: Request, ctx: RouteContext<"/api/items/[id]">) {
-  const session = await auth();
-  if (!session?.user?.id) {
-    return errorResponse("Unauthorized", 401);
-  }
-
   const { id } = await ctx.params;
   try {
-    const item = await getItemDetail(session.user.id, id);
+    const item = await loadReadableItem(id, getItemDetail);
     if (!item) {
       return errorResponse("Item not found", 404);
     }

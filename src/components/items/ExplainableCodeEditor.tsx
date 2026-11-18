@@ -10,6 +10,7 @@ import { CodeEditor } from "@/components/items/CodeEditor";
 import { MarkdownPreview } from "@/components/items/MarkdownPreview";
 import { ModeTabs } from "@/components/items/ModeTabs";
 import { Button } from "@/components/ui/button";
+import { useWorkspace } from "@/components/workspace/WorkspaceProvider";
 
 const TABS = ["code", "explain"] as const;
 type Tab = (typeof TABS)[number];
@@ -27,6 +28,8 @@ interface ExplainableCodeEditorProps {
 // (not saved), so switching Code/Explain tabs never re-requests; reopening the item starts fresh.
 export function ExplainableCodeEditor({ typeName, title, language, value }: ExplainableCodeEditorProps) {
   const isPro = useIsPro();
+  // AI is hidden in the read-only demo (guest Explain comes separately).
+  const { readOnly } = useWorkspace();
   const baseId = useId();
   const [explanation, setExplanation] = useState<string | null>(null);
   const [tab, setTab] = useState<Tab>("code");
@@ -51,7 +54,7 @@ export function ExplainableCodeEditor({ typeName, title, language, value }: Expl
   }
 
   const explainButton =
-    isPro && explanation === null ? (
+    isPro && !readOnly && explanation === null ? (
       <Button
         type="button"
         variant="ghost"

@@ -30,7 +30,7 @@ export function HomeHero() {
             <HomeButton href="/register" size="lg">
               Start for free
             </HomeButton>
-            <HomeButton href="#features" variant="outline" size="lg">
+            <HomeButton href="/demo" variant="outline" size="lg">
               See how it works
             </HomeButton>
           </div>

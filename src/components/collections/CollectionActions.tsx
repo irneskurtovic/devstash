@@ -14,6 +14,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { useWorkspace } from "@/components/workspace/WorkspaceProvider";
 import { useFavoriteToggle } from "@/hooks/use-favorite-toggle";
 import { cn } from "@/lib/utils";
 import type { CollectionMeta } from "@/types/collection";
@@ -37,6 +38,9 @@ export function CollectionActions({ collection, variant, redirectOnDelete, class
     save: (isFavorite) => setCollectionFavorite(collection.id, isFavorite),
   });
   const { isFavorite } = favorite;
+  const { readOnly } = useWorkspace();
+
+  if (readOnly) return null;
 
   function openEdit() {
     setEditKey((key) => key + 1);
