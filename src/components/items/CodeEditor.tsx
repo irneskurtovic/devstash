@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useState } from "react";
+import { useCallback, useState, type ReactNode } from "react";
 import Editor, { type OnMount } from "@monaco-editor/react";
 
 import { EditorFrame } from "@/components/items/EditorFrame";
@@ -23,6 +23,14 @@ interface CodeEditorProps {
   ariaLabel?: string;
   invalid?: boolean;
   className?: string;
+  // Header extras: tabs after the window dots, buttons before Copy.
+  tabs?: ReactNode;
+  actions?: ReactNode;
+  // Shown instead of the code (which stays mounted) when set, e.g. an AI explanation.
+  altView?: ReactNode;
+  // Tab panel wiring when `tabs` is set.
+  panelId?: string;
+  panelLabelledBy?: string;
 }
 
 function WindowDots() {
@@ -36,7 +44,20 @@ function WindowDots() {
 }
 
 // Monaco editor in a macOS-style window: grows with its content up to 400px, then scrolls.
-export function CodeEditor({ value, language, onChange, readOnly = false, ariaLabel, invalid, className }: CodeEditorProps) {
+export function CodeEditor({
+  value,
+  language,
+  onChange,
+  readOnly = false,
+  ariaLabel,
+  invalid,
+  className,
+  tabs,
+  actions,
+  altView,
+  panelId,
+  panelLabelledBy,
+}: CodeEditorProps) {
   const minHeight = readOnly ? MIN_HEIGHT.readOnly : MIN_HEIGHT.editable;
   const [height, setHeight] = useState(minHeight);
   const [narrow, setNarrow] = useState(false);
@@ -57,7 +78,13 @@ export function CodeEditor({ value, language, onChange, readOnly = false, ariaLa
 
   return (
     <EditorFrame
-      start={<WindowDots />}
+      start={
+        <div className="flex min-w-0 items-center gap-3">
+          <WindowDots />
+          {tabs}
+        </div>
+      }
+      actions={actions}
       label={languageLabel}
       labelClassName="lowercase"
       copyValue={value}
@@ -65,6 +92,9 @@ export function CodeEditor({ value, language, onChange, readOnly = false, ariaLa
       invalid={invalid}
       className={className}
     >
+      <div id={panelId} role={tabs ? "tabpanel" : undefined} aria-labelledby={tabs ? panelLabelledBy : undefined}>
+      {altView}
+      <div hidden={Boolean(altView)}>
       <Editor
         height={height}
         value={value}
@@ -104,6 +134,8 @@ export function CodeEditor({ value, language, onChange, readOnly = false, ariaLa
           },
         }}
       />
+      </div>
+      </div>
     </EditorFrame>
   );
 }

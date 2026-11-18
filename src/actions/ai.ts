@@ -3,6 +3,7 @@
 import OpenAI from "openai";
 
 import { auth } from "@/auth";
+import { EXPLAIN_INSTRUCTIONS, formatExplainPrompt, parseExplanation } from "@/lib/ai/explain";
 import { AI_MODEL, getOpenAI } from "@/lib/ai/openai";
 import { SUMMARY_INSTRUCTIONS, formatSummaryPrompt, parseSummary } from "@/lib/ai/summary";
 import { TAG_INSTRUCTIONS, formatTagPrompt, parseTagSuggestions } from "@/lib/ai/tags";
@@ -13,8 +14,10 @@ import { firstIssueMessage } from "@/lib/validations/errors";
 import {
   aiDescriptionSchema,
   autoTagsSchema,
+  explainCodeSchema,
   type AiDescriptionInput,
   type AutoTagsInput,
+  type ExplainCodeInput,
 } from "@/lib/validations/ai";
 import type { AiErrorCode, AiResult } from "@/types/ai";
 
@@ -25,6 +28,7 @@ const AI_MESSAGES = {
   failed: "The AI service had a problem. Please try again.",
   noTags: "Couldn't generate tag suggestions for this item.",
   noDescription: "Couldn't generate a description for this item.",
+  noExplanation: "Couldn't explain this code.",
 } as const;
 
 function failure<T>(error: string, code?: AiErrorCode): AiResult<T> {
@@ -137,6 +141,43 @@ export async function generateDescription(input: AiDescriptionInput): Promise<Ai
       return failure(AI_MESSAGES.noDescription);
     }
     return { success: true, data: description, error: null };
+  } catch (error) {
+    return failure(aiErrorMessage(error));
+  }
+}
+
+// Explains a snippet or command as markdown (~200–300 words). Same order as generateAutoTags; not saved.
+export async function explainCode(input: ExplainCodeInput): Promise<AiResult<string>> {
+  const user = await requireProUser<string>();
+  if ("failure" in user) return user.failure;
+  const { userId } = user;
+
+  const parsed = explainCodeSchema.safeParse(input);
+  if (!parsed.success) return failure(firstIssueMessage(parsed.error));
+
+  const limited = await checkAiRateLimits<string>("aiExplain", userId);
+  if (limited) return limited;
+
+  try {
+    const response = await getOpenAI().responses.create({
+      model: AI_MODEL,
+      reasoning: { effort: "low" },
+      store: false,
+      max_output_tokens: 800,
+      instructions: EXPLAIN_INSTRUCTIONS,
+      input: formatExplainPrompt(parsed.data),
+    });
+    if (response.status === "incomplete") {
+      console.error("AI explanation response incomplete", response.incomplete_details);
+      return failure(AI_MESSAGES.noExplanation);
+    }
+
+    const explanation = parseExplanation(response.output_text);
+    if (!explanation) {
+      console.error("AI explanation response was empty");
+      return failure(AI_MESSAGES.noExplanation);
+    }
+    return { success: true, data: explanation, error: null };
   } catch (error) {
     return failure(aiErrorMessage(error));
   }

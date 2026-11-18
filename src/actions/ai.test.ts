@@ -6,7 +6,7 @@ import { getOpenAI } from "@/lib/ai/openai";
 import { isProUser } from "@/lib/db/plan";
 import { rateLimit, type RateLimitResult } from "@/lib/rate-limit";
 
-import { generateAutoTags, generateDescription } from "./ai";
+import { explainCode, generateAutoTags, generateDescription } from "./ai";
 
 vi.mock("@/auth", () => ({ auth: vi.fn() }));
 vi.mock("@/lib/db/plan", () => ({ isProUser: vi.fn() }));
@@ -195,5 +195,86 @@ describe("generateDescription", () => {
     mockCreate.mockRejectedValueOnce(new OpenAI.APIError(500, undefined, "internal details", new Headers()));
     const result = await generateDescription(draft);
     expect(result.error).toBe("The AI service had a problem. Please try again.");
+  });
+});
+
+describe("explainCode", () => {
+  const code = { typeName: "command", title: "List files", language: "bash", content: "ls -la" };
+
+  beforeEach(() => {
+    mockCreate.mockResolvedValue(reply("\nLists **all** files.\n\n- `-l` long format\n"));
+  });
+
+  it("returns the markdown explanation using the explain rate limit", async () => {
+    const result = await explainCode(code);
+
+    expect(result).toEqual({ success: true, data: "Lists **all** files.\n\n- `-l` long format", error: null });
+    expect(mockRateLimit).toHaveBeenNthCalledWith(1, "aiExplain", "user_1", { failClosed: true });
+    expect(mockRateLimit).toHaveBeenNthCalledWith(2, "aiDaily", "global", { failClosed: true });
+    const request = mockCreate.mock.calls[0][0];
+    expect(request).toMatchObject({ model: "test-model", reasoning: { effort: "low" }, store: false, max_output_tokens: 800 });
+    expect(request.text).toBeUndefined();
+    expect(request.input).toMatch(/^Explain this terminal command\./);
+    expect(request.input).toContain("<item_content>\nls -la\n</item_content>");
+  });
+
+  it("sends at most 6,000 characters of code", async () => {
+    await explainCode({ ...code, typeName: "snippet", content: "y".repeat(10_000) });
+    const prompt = mockCreate.mock.calls[0][0].input as string;
+    expect(prompt).toContain("y".repeat(6_000));
+    expect(prompt).not.toContain("y".repeat(6_001));
+  });
+
+  it("rejects signed-out and Free users before rate limiting or calling OpenAI", async () => {
+    mockAuth.mockResolvedValueOnce(null);
+    expect(await explainCode(code)).toMatchObject({ success: false, error: "You're not signed in." });
+
+    mockIsPro.mockResolvedValueOnce(false);
+    expect(await explainCode(code)).toMatchObject({ success: false, error: "AI features require Pro.", code: "pro_required" });
+    expect(mockRateLimit).not.toHaveBeenCalled();
+    expect(mockCreate).not.toHaveBeenCalled();
+  });
+
+  it("only explains non-empty snippets and commands", async () => {
+    expect(await explainCode({ ...code, typeName: "note" })).toMatchObject({
+      success: false,
+      error: "Only snippets and commands can be explained.",
+    });
+    expect(await explainCode({ ...code, content: "  \n" })).toMatchObject({
+      success: false,
+      error: "There's no code to explain.",
+    });
+    expect(mockRateLimit).not.toHaveBeenCalled();
+  });
+
+  it("returns the per-user limit message without using the daily cap", async () => {
+    mockRateLimit.mockResolvedValueOnce({ success: false, remaining: 0, reset: Date.now() + 60_000 });
+    expect(await explainCode(code)).toMatchObject({ success: false, code: "rate_limited" });
+    expect(mockRateLimit).toHaveBeenCalledTimes(1);
+    expect(mockCreate).not.toHaveBeenCalled();
+  });
+
+  it("returns the shared daily cap message", async () => {
+    mockRateLimit.mockResolvedValueOnce(ok).mockResolvedValueOnce({ success: false, remaining: 0, reset: 0 });
+    expect(await explainCode(code)).toEqual({
+      success: false,
+      data: null,
+      error: "Today's AI limit is used up. Try again tomorrow.",
+      code: "daily_limit",
+    });
+    expect(mockCreate).not.toHaveBeenCalled();
+  });
+
+  it("fails on empty or incomplete replies", async () => {
+    const noExplanation = { success: false, error: "Couldn't explain this code." };
+    mockCreate.mockResolvedValueOnce(reply("  "));
+    expect(await explainCode(code)).toMatchObject(noExplanation);
+    mockCreate.mockResolvedValueOnce(reply("Lists", "incomplete"));
+    expect(await explainCode(code)).toMatchObject(noExplanation);
+  });
+
+  it("maps OpenAI errors to friendly messages", async () => {
+    mockCreate.mockRejectedValueOnce(new OpenAI.RateLimitError(429, undefined, "slow down", new Headers()));
+    expect((await explainCode(code)).error).toBe("AI is busy right now. Please try again in a minute.");
   });
 });

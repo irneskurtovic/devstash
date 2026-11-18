@@ -1,6 +1,6 @@
 import { FileText, ImageIcon } from "lucide-react";
 
-import { CodeEditor } from "@/components/items/CodeEditor";
+import { ExplainableCodeEditor } from "@/components/items/ExplainableCodeEditor";
 import { MarkdownEditor } from "@/components/items/MarkdownEditor";
 import { Skeleton } from "@/components/ui/skeleton";
 import { formatFileSize } from "@/lib/file-uploads";
@@ -76,7 +76,14 @@ export function ItemDrawerContent({ detail, error }: ItemDrawerContentProps) {
     return (
       <section className="space-y-2">
         <h3 className="text-sm font-medium text-muted-foreground">Content</h3>
-        <CodeEditor value={detail.content} language={detail.language} readOnly ariaLabel="Content" />
+        <ExplainableCodeEditor
+          // A new item or a saved edit starts without an explanation.
+          key={`${detail.id}:${new Date(detail.updatedAt).getTime()}`}
+          typeName={detail.type.name}
+          title={detail.title}
+          language={detail.language}
+          value={detail.content}
+        />
       </section>
     );
   }
