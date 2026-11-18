@@ -25,6 +25,7 @@ const RULES = {
   resendVerification: { limit: 3, window: "15 m" },
   upload: { limit: 20, window: "10 m" },
   aiTags: { limit: 10, window: "1 h" },
+  aiSummary: { limit: 30, window: "1 h" },
   // Shared by every AI feature and keyed globally, to stay under the OpenAI account's 50 requests/day.
   aiDaily: { limit: 40, window: "1 d" },
 } satisfies Record<string, RateLimitRule>;

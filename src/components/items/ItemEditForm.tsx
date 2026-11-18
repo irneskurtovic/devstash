@@ -85,7 +85,14 @@ export function ItemEditForm({ item, onCancel, onSaved }: ItemEditFormProps) {
       </div>
 
       <div className="flex-1 space-y-5 overflow-y-auto px-4 py-6">
-        <ItemFields typeName={item.type.name} values={values} onChange={handleChange} errors={errors} formId={formId} />
+        <ItemFields
+          typeName={item.type.name}
+          values={values}
+          onChange={handleChange}
+          errors={errors}
+          formId={formId}
+          fileName={item.fileName}
+        />
         <ItemCollectionsField
           id={itemFieldId(formId, "collectionIds")}
           value={collections}

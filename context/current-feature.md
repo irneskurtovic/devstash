@@ -1,12 +1,29 @@
-# Current Feature
+# Current Feature: AI Description Summary
 
 ## Status
 
-Not Started
+In Progress
 
 ## Goals
 
+- Small icon button (Sparkles) by the Description field generates a concise 1–2 sentence description/summary with AI
+- Works on unsaved drafts: uses whatever is currently in the form (title, content, language, URL, tags, file name), no save needed
+- Available for all item types (snippet, prompt, command, note, link, file, image), using the info each type has
+- Works in both the New Item dialog and the item drawer's edit mode (shared `ItemFields`)
+- Generated text fills the Description field and stays editable; nothing is saved until the user saves the item
+- Pro only (hidden for Free users, like Suggest Tags), checked server-side from the DB
+- Loading state on the button while generating; errors shown as toasts
+- Unit tests for the prompt formatting / response parsing helpers and the server action (OpenAI mocked)
+
 ## Notes
+
+- Follow the AI auto-tagging pattern: server action in `src/actions/ai.ts` (auth → Pro → Zod → rate limits → OpenAI), helpers in `src/lib/ai/`, `AiResult<string>` return type
+- Plan doc (`docs/ai-integration-plan.md`): summary rate limit `aiSummary` 30/hour per user plus the shared `aiDaily` cap; output capped (~300 tokens); result must fit the Description limit (2,000 chars)
+- Links: summarize from title + URL + description only (no page fetching, SSRF risk)
+- Files/images: only metadata is available (title, file name, tags); file contents aren't read
+- Needs at least a title (or for files, a file name) before calling the server, like Suggest Tags ("Add a title first.")
+- Plan doc suggested a Use/Discard suggestion box; this spec asks for direct fill on click instead (user can still edit or undo by editing)
+- No DB changes
 
 ## History
 

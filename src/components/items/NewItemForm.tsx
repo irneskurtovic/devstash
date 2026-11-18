@@ -137,6 +137,7 @@ export function NewItemForm({ defaultType, onCancel, onCreated }: NewItemFormPro
         errors={errors}
         formId={formId}
         autoFocusTitle
+        fileName={uploadType ? upload?.fileName : null}
       />
 
       <ItemCollectionsField

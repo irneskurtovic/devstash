@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { AI_CONTENT_LIMIT, formatTagPrompt, parseTagSuggestions, truncateContent } from "./tags";
+import { AI_CONTENT_LIMIT, truncateContent } from "./prompt";
+import { formatTagPrompt, parseTagSuggestions } from "./tags";
 
 describe("truncateContent", () => {
   it("keeps short content and cuts long content with a marker", () => {
