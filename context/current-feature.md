@@ -1,12 +1,35 @@
-# Current Feature
+# Current Feature: Homepage Mockup
 
 ## Status
 
-Not Started
+Complete
 
 ## Goals
 
+- Static marketing homepage prototype in `prototypes/homepage/` with `index.html`, `styles.css` and `script.js` (plain HTML/CSS/JS, no build step, opens directly in a browser)
+- Dark theme with the spec's item type accents: snippet `#3b82f6`, prompt `#f59e0b`, command `#06b6d4`, note `#22c55e`, file `#64748b`, image `#ec4899`, URL `#6366f1` (as CSS custom properties)
+- **Navigation**: fixed top bar with logo, Features / Pricing anchor links, Sign In / Get Started buttons; becomes more opaque on scroll
+- **Hero text**: "Stop Losing Your Developer Knowledge" headline with gradient text, subheadline about scattered knowledge, two CTA buttons
+- **Hero visual** ("chaos to order"), three parts side by side:
+  - Chaos box "Your knowledge today..." with 8 floating icons (Notion, GitHub, Slack, VS Code, browser tabs, terminal, text file, bookmark) animated with `requestAnimationFrame`: drift, bounce off walls, subtle rotation and scale pulse, repelled by the mouse cursor
+  - Center arrow with a CSS pulse animation
+  - Dashboard preview "...with DevStash": simplified sidebar with nav items and a grid of item cards with colored top borders in the type colors
+- **Features**: 6 cards (Code Snippets, AI Prompts, Instant Search, Commands, Files & Docs, Collections), each using its type accent color
+- **AI section**: two columns; left "Pro Feature" badge + checklist of AI capabilities, right a code editor mockup with an "AI Generated Tags" demo
+- **Pricing**: Free ($0, 50 items, 3 collections) vs Pro ($8/mo, unlimited, AI features), Pro highlighted with a "Most Popular" badge; Monthly / Yearly toggle switching Pro to $72/yr
+- **CTA**: "Ready to Organize Your Knowledge?" with a button
+- **Footer**: logo, link columns, copyright with the current year (set by `script.js`)
+- Scroll animations: sections fade in as they enter the viewport (`IntersectionObserver`)
+- Responsive: on mobile the chaos box, arrow and dashboard stack vertically, the arrow rotates 90° to point down, and grids become single column
+- Respects `prefers-reduced-motion` (icons and fades stop animating)
+
 ## Notes
+
+- Spec: `context/features/homepage-mockup-spec.md`.
+- This is a standalone prototype, not part of the Next.js app: `src/app/page.tsx` (still a placeholder `<h1>`) is not changed, and no app code, tests or migrations are involved.
+- The spec's palette differs from the app's `SYSTEM_ITEM_TYPES` colors (e.g. prompt amber vs purple, command cyan vs orange, note green vs yellow, link indigo vs emerald). The prototype follows the spec; aligning it with the app is a decision for when the real homepage is built.
+- Tool icons (Notion, GitHub, Slack, VS Code) are drawn as simple inline SVG marks or Lucide-style glyphs rather than copied brand artwork, so the prototype has no external assets.
+- "Sign In" / "Get Started" can link to `/sign-in` / `/register` so the prototype mirrors the app's routes.
 
 ## History
 
