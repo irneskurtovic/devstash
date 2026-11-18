@@ -8,12 +8,13 @@ import {
   getCurrentItemOwnerId,
   isFileKeyInUse,
   setItemFavorite as setItemFavoriteRecord,
+  setItemPinned as setItemPinnedRecord,
   updateItem as updateItemRecord,
 } from "@/lib/db/items";
 import { deleteFile, getFileInfo } from "@/lib/r2";
 import type { ItemDetail } from "@/types/item";
 
-import { createItem, deleteItem, setItemFavorite, updateItem } from "./items";
+import { createItem, deleteItem, setItemFavorite, toggleItemPin, updateItem } from "./items";
 
 vi.mock("@/auth", () => ({ auth: vi.fn() }));
 vi.mock("@/lib/db/items", () => ({
@@ -23,6 +24,7 @@ vi.mock("@/lib/db/items", () => ({
   getCurrentItemOwnerId: vi.fn(),
   isFileKeyInUse: vi.fn(),
   setItemFavorite: vi.fn(),
+  setItemPinned: vi.fn(),
 }));
 vi.mock("@/lib/db/collections", () => ({ ownsCollections: vi.fn() }));
 vi.mock("@/lib/r2", async (importOriginal) => ({
@@ -41,6 +43,7 @@ const mockKeyInUse = vi.mocked(isFileKeyInUse);
 const mockFileInfo = vi.mocked(getFileInfo);
 const mockDeleteFile = vi.mocked(deleteFile);
 const mockSetFavorite = vi.mocked(setItemFavoriteRecord);
+const mockSetPinned = vi.mocked(setItemPinnedRecord);
 const mockOwnsCollections = vi.mocked(ownsCollections);
 const signedIn = () => mockAuth.mockResolvedValue({ user: { id: "user_1" }, expires: "" });
 
@@ -370,6 +373,57 @@ describe("setItemFavorite action", () => {
       success: false,
       data: null,
       error: "Couldn't update favorites. Please try again.",
+    });
+  });
+});
+
+describe("toggleItemPin action", () => {
+  const signedIn = () => mockAuth.mockResolvedValue({ user: { id: "user_1" }, expires: "" });
+
+  it("rejects signed-out users without touching the database", async () => {
+    mockAuth.mockResolvedValue(null);
+    await expect(toggleItemPin("item_1", true)).resolves.toEqual({
+      success: false,
+      data: null,
+      error: "You're not signed in.",
+    });
+    expect(mockSetPinned).not.toHaveBeenCalled();
+  });
+
+  it("rejects an empty id or a non-boolean value", async () => {
+    signedIn();
+    await expect(toggleItemPin("", true)).resolves.toMatchObject({ success: false, error: "Item not found." });
+    await expect(toggleItemPin("item_1", "on" as unknown as boolean)).resolves.toMatchObject({
+      success: false,
+      error: "Item not found.",
+    });
+    expect(mockSetPinned).not.toHaveBeenCalled();
+  });
+
+  it("sets the requested value and returns it", async () => {
+    signedIn();
+    mockSetPinned.mockResolvedValue(true);
+    await expect(toggleItemPin("item_1", true)).resolves.toEqual({
+      success: true,
+      data: { id: "item_1", isPinned: true },
+      error: null,
+    });
+    expect(mockSetPinned).toHaveBeenCalledWith("item_1", true);
+  });
+
+  it("reports a missing or unowned item", async () => {
+    signedIn();
+    mockSetPinned.mockResolvedValue(false);
+    await expect(toggleItemPin("other_item", false)).resolves.toMatchObject({ success: false, error: "Item not found." });
+  });
+
+  it("returns a friendly error when the database fails", async () => {
+    signedIn();
+    mockSetPinned.mockRejectedValue(new Error("db down"));
+    await expect(toggleItemPin("item_1", true)).resolves.toEqual({
+      success: false,
+      data: null,
+      error: "Couldn't update the pin. Please try again.",
     });
   });
 });

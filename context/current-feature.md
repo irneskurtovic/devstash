@@ -1,12 +1,28 @@
-# Current Feature
+# Current Feature: Pinned Items
 
 ## Status
 
-Not Started
+Complete
 
 ## Goals
 
+- The Pin button in the item drawer (`ItemDrawerActions`) toggles the item's `isPinned` (it currently has no `onClick`); the pin icon fills when pinned
+- Follow the Favorite Toggle pattern: optimistic flip, button disabled while saving, "Item pinned" / "Item unpinned" toast on success, revert + error toast on failure, then `router.refresh()`
+- Reuse/generalize `useFavoriteToggle` (`src/hooks/use-favorite-toggle.ts`) into a shared optimistic boolean toggle so favorite and pin share one implementation (toast messages passed in); keep favorite behaviour unchanged
+- The open drawer stays in sync (summary + detail `isPinned`) via a provider callback, like `onFavoriteChange`
+- Server action `toggleItemPin` (spec name; set an explicit value like `setItemFavorite`, e.g. `toggleItemPin(itemId, isPinned)`) in `src/actions/items.ts`: `auth()`, reject empty ids / non-boolean values, `{ success, data: { id, isPinned }, error }`, "Item not found.", try/catch with "Couldn't update the pin. Please try again."
+- DB query `setItemPinned(id, isPinned)` in `src/lib/db/items.ts`: `updateMany` with `userScope` + id (still the demo user), returns whether a row was updated
+- Pinned items sort to the top of listings: `/items/[type]` and `/collections/[id]` order by `isPinned desc` before the existing recency order (shared `getItemPage` / `recencyOrder`), across pagination
+- Dashboard Pinned section (`getPinnedItems`) picks up newly pinned items after refresh; stats unchanged
+- Items only (no collection pinning); the pin icon on `ItemCard` / `ImageCard` / `FileRow` stays a static indicator
+- Unit tests for the action, the query and the new listing order (Prisma / `@/auth` mocked)
+
 ## Notes
+
+- Spec: `context/pinned-spec.md`.
+- Pinning updates `updatedAt`, so a pinned favorite also moves up on `/favorites` (Date sort); acceptable, same as favoriting.
+- Dashboard Recent Items keep pure recency order (pinned items are already shown in their own section above); search palette order unchanged.
+- `isPinned` already exists on `Item` with an `@@index([userId, isPinned])`; no migration.
 
 ## History
 

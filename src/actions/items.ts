@@ -10,6 +10,7 @@ import {
   getCurrentItemOwnerId,
   isFileKeyInUse,
   setItemFavorite as setItemFavoriteRecord,
+  setItemPinned as setItemPinnedRecord,
   updateItem as updateItemRecord,
   type UploadedFile,
 } from "@/lib/db/items";
@@ -23,7 +24,7 @@ import {
   type UpdateItemInput,
 } from "@/lib/validations/items";
 import type { FavoriteResult } from "@/types/favorites";
-import type { ItemDetail } from "@/types/item";
+import type { ItemDetail, PinResult } from "@/types/item";
 
 type FieldErrors<T> = Partial<Record<keyof T, string>>;
 
@@ -174,5 +175,24 @@ export async function setItemFavorite(itemId: string, isFavorite: boolean): Prom
   } catch (error) {
     console.error("Updating item favorite failed", error);
     return { success: false, data: null, error: "Couldn't update favorites. Please try again." };
+  }
+}
+
+// Sets (rather than flips) the pin, so a repeated or delayed request can't undo the user's choice.
+export async function toggleItemPin(itemId: string, isPinned: boolean): Promise<PinResult> {
+  const session = await auth();
+  if (!session?.user?.id) return { success: false, data: null, error: "You're not signed in." };
+
+  if (typeof itemId !== "string" || itemId.length === 0 || typeof isPinned !== "boolean") {
+    return { success: false, data: null, error: "Item not found." };
+  }
+
+  try {
+    const updated = await setItemPinnedRecord(itemId, isPinned);
+    if (!updated) return { success: false, data: null, error: "Item not found." };
+    return { success: true, data: { id: itemId, isPinned }, error: null };
+  } catch (error) {
+    console.error("Updating item pin failed", error);
+    return { success: false, data: null, error: "Couldn't update the pin. Please try again." };
   }
 }

@@ -26,6 +26,7 @@ interface ItemDrawerProps {
   onItemUpdated: (item: ItemDetail) => void;
   onItemDeleted: () => void;
   onFavoriteChange: (isFavorite: boolean) => void;
+  onPinChange: (isPinned: boolean) => void;
 }
 
 interface PanelProps {
@@ -35,6 +36,7 @@ interface PanelProps {
   onItemUpdated: (item: ItemDetail) => void;
   onItemDeleted: () => void;
   onFavoriteChange: (isFavorite: boolean) => void;
+  onPinChange: (isPinned: boolean) => void;
 }
 
 function DrawerHeader({ summary, detail }: { summary: ItemSummary; detail: ItemDetail | null }) {
@@ -84,7 +86,15 @@ function DrawerBody({ summary, detail, error }: Pick<PanelProps, "summary" | "de
   );
 }
 
-function ItemDrawerPanel({ summary, detail, error, onItemUpdated, onItemDeleted, onFavoriteChange }: PanelProps) {
+function ItemDrawerPanel({
+  summary,
+  detail,
+  error,
+  onItemUpdated,
+  onItemDeleted,
+  onFavoriteChange,
+  onPinChange,
+}: PanelProps) {
   const [editing, setEditing] = useState(false);
 
   function handleSaved(item: ItemDetail) {
@@ -105,6 +115,7 @@ function ItemDrawerPanel({ summary, detail, error, onItemUpdated, onItemDeleted,
             onEdit={() => setEditing(true)}
             onDeleted={onItemDeleted}
             onFavoriteChange={onFavoriteChange}
+            onPinChange={onPinChange}
           />
           <DrawerBody summary={summary} detail={detail} error={error} />
         </>
