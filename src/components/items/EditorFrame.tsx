@@ -13,6 +13,8 @@ interface EditorFrameProps {
   // Small label before the Copy button, e.g. the code language.
   label: string;
   labelClassName?: string;
+  // Extra header buttons before Copy, e.g. Explain.
+  actions?: ReactNode;
   copyValue: string;
   copyLabel: string;
   invalid?: boolean;
@@ -25,6 +27,7 @@ export function EditorFrame({
   start,
   label,
   labelClassName,
+  actions,
   copyValue,
   copyLabel,
   invalid,
@@ -39,10 +42,11 @@ export function EditorFrame({
         className,
       )}
     >
-      <div className="flex h-9 items-center justify-between border-b bg-[#18181b] px-3 pointer-coarse:h-11">
+      <div className="flex h-9 items-center justify-between gap-2 border-b bg-[#18181b] px-3 pointer-coarse:h-11">
         {start}
         <div className="flex items-center gap-1">
           <span className={cn("font-mono text-xs text-muted-foreground", labelClassName)}>{label}</span>
+          {actions}
           <Button
             type="button"
             variant="ghost"

@@ -67,7 +67,9 @@ export const CREATABLE_ITEM_TYPES = ["snippet", "prompt", "command", "note", "li
 
 export type CreatableItemType = (typeof CREATABLE_ITEM_TYPES)[number];
 
-const CODE_EDITOR_TYPES: ReadonlySet<string> = new Set(["snippet", "command"]);
+export const CODE_EDITOR_ITEM_TYPES = ["snippet", "command"] as const;
+
+const CODE_EDITOR_TYPES: ReadonlySet<string> = new Set(CODE_EDITOR_ITEM_TYPES);
 
 // Types whose content is code, shown in the Monaco CodeEditor instead of plain text.
 export function usesCodeEditor(typeName: string): boolean {

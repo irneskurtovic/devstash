@@ -1,13 +1,13 @@
 "use client";
 
 import { useId, useState } from "react";
-import ReactMarkdown, { type Components } from "react-markdown";
-import remarkGfm from "remark-gfm";
 
 import { EditorFrame } from "@/components/items/EditorFrame";
-import { cn } from "@/lib/utils";
+import { MarkdownPreview } from "@/components/items/MarkdownPreview";
+import { ModeTabs } from "@/components/items/ModeTabs";
 
-type Tab = "write" | "preview";
+const TABS = ["write", "preview"] as const;
+type Tab = (typeof TABS)[number];
 
 interface MarkdownEditorProps {
   value: string;
@@ -18,62 +18,6 @@ interface MarkdownEditorProps {
   invalid?: boolean;
   describedBy?: string;
   className?: string;
-}
-
-// Links in user content always open in a new tab without access to this window.
-const MARKDOWN_COMPONENTS: Components = {
-  a: ({ href, title, children }) => (
-    <a href={href} title={title} target="_blank" rel="noopener noreferrer">
-      {children}
-    </a>
-  ),
-};
-
-function MarkdownPreview({ value, minHeightClass }: { value: string; minHeightClass: string }) {
-  return (
-    <div className={cn("max-h-[400px] overflow-y-auto px-4 py-3", minHeightClass)}>
-      {value.trim() ? (
-        <div className="markdown-preview">
-          <ReactMarkdown remarkPlugins={[remarkGfm]} components={MARKDOWN_COMPONENTS}>
-            {value}
-          </ReactMarkdown>
-        </div>
-      ) : (
-        <p className="text-sm text-muted-foreground">Nothing to preview.</p>
-      )}
-    </div>
-  );
-}
-
-interface ModeTabsProps {
-  active: Tab;
-  onChange: (tab: Tab) => void;
-  tabId: (tab: Tab) => string;
-  panelId: string;
-}
-
-function ModeTabs({ active, onChange, tabId, panelId }: ModeTabsProps) {
-  return (
-    <div role="tablist" aria-label="Editor mode" className="flex items-center gap-1">
-      {(["write", "preview"] as const).map((name) => (
-        <button
-          key={name}
-          type="button"
-          role="tab"
-          id={tabId(name)}
-          aria-selected={active === name}
-          aria-controls={panelId}
-          onClick={() => onChange(name)}
-          className={cn(
-            "rounded-md px-2 py-0.5 text-xs font-medium capitalize text-muted-foreground transition-colors hover:text-foreground",
-            active === name && "bg-[#27272a] text-foreground",
-          )}
-        >
-          {name}
-        </button>
-      ))}
-    </div>
-  );
 }
 
 // Markdown editor in the same window chrome as CodeEditor: Write/Preview tabs when editable,
@@ -100,7 +44,7 @@ export function MarkdownEditor({
         readOnly ? (
           <span className="text-xs font-medium text-muted-foreground">Preview</span>
         ) : (
-          <ModeTabs active={activeTab} onChange={setTab} tabId={tabId} panelId={panelId} />
+          <ModeTabs tabs={TABS} active={activeTab} onChange={setTab} tabId={tabId} panelId={panelId} label="Editor mode" />
         )
       }
       label="markdown"
