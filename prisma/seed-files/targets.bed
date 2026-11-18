@@ -1,0 +1,6 @@
+track name=targets description="Demo capture targets (0-based, half-open)"
+chrDemo1	100	250	exon1	0	+
+chrDemo1	380	520	exon2	0	+
+chrDemo1	700	820	exon3	0	+
+chrDemo2	50	180	exon4	0	+
+chrDemo2	300	450	exon5	0	+

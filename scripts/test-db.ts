@@ -96,7 +96,7 @@ async function checkDemoCollections(userId: string) {
   for (const c of collections) {
     console.log(`\n  ${c.name}${c.isFavorite ? " ★" : ""} — ${c.description ?? ""} [${c.items.length} items]`);
     for (const { item } of c.items) {
-      const preview = item.url ?? item.content?.split("\n")[0] ?? "";
+      const preview = item.url ?? item.content?.split("\n")[0] ?? (item.fileName ? `${item.fileName} (${item.fileSize} bytes)` : "");
       const tags = item.tags.map((t) => `#${t.tag.name}`).join(" ");
       console.log(`    ${item.itemType.name.padEnd(8)} ${item.title}${formatItemFlags(item)}`);
       console.log(`             ${preview}  ${tags}`);

@@ -28,7 +28,7 @@ Read the following to get the full context of the project:
 - `npm run db:migrate` — create and apply a migration (`prisma migrate dev`; never `db push`)
 - `npm run db:status` — check migrations are in sync (`prisma migrate status`)
 - `npm run db:test` — print the demo user's data from the database (`scripts/test-db.ts`)
-- `npx prisma db seed` — seed system item types, plus the demo user when `SEED_DEMO=true` (dev only) (`prisma/seed.mts`, idempotent)
+- `npx prisma db seed` — seed system item types, plus the Pro demo user and its bioinformatics showcase (incl. R2 files from `prisma/seed-files/`) when `SEED_DEMO=true` (`prisma/seed.mts`, idempotent; resets the showcase, so in production only as a deliberate one-off)
 
 ## Neon Database (MCP)
 
