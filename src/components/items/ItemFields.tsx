@@ -3,6 +3,7 @@
 import { AiTagSuggestions } from "@/components/items/AiTagSuggestions";
 import { CodeEditor } from "@/components/items/CodeEditor";
 import { ItemFormField as Field } from "@/components/items/ItemFormField";
+import { LanguageSelect } from "@/components/items/LanguageSelect";
 import { MarkdownEditor } from "@/components/items/MarkdownEditor";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -58,6 +59,18 @@ export function ItemFields({ typeName, values, onChange, errors, formId, autoFoc
         <Textarea {...inputProps("description")} rows={2} />
       </Field>
 
+      {fields.language && (
+        <Field id={fieldId("language")} label="Language" error={errors.language}>
+          <LanguageSelect
+            id={fieldId("language")}
+            value={values.language}
+            onChange={(value) => onChange("language", value)}
+            invalid={Boolean(errors.language)}
+            describedBy={errorId("language")}
+          />
+        </Field>
+      )}
+
       {fields.content && (
         <Field id={fieldId("content")} label="Content" error={errors.content}>
           {usesCodeEditor(typeName) ? (
@@ -77,12 +90,6 @@ export function ItemFields({ typeName, values, onChange, errors, formId, autoFoc
               describedBy={errorId("content")}
             />
           )}
-        </Field>
-      )}
-
-      {fields.language && (
-        <Field id={fieldId("language")} label="Language" error={errors.language}>
-          <Input {...inputProps("language")} placeholder="e.g. typescript" />
         </Field>
       )}
 

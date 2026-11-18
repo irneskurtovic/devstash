@@ -1,12 +1,21 @@
-# Current Feature
+# Current Feature: Language Select
 
 ## Status
 
-Not Started
+In Progress
 
 ## Goals
 
+- Replace the free-text Language input with a dropdown of common languages (snippets and commands)
+- Show the Language dropdown above Content, so the code editor highlights as you type once a language is picked
+- Works in both the New Item dialog and the item drawer's edit mode (shared `ItemFields`)
+- Existing items with a language not in the list keep their value (shown as an extra option)
+
 ## Notes
+
+- Option values match keys in the `toMonacoLanguage` alias map, so highlighting follows the selection
+- "Plain text" clears the language (stored as null)
+- No DB or validation changes
 
 ## History
 
