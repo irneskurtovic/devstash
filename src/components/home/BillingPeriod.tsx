@@ -28,11 +28,11 @@ const OPTIONS: { period: BillingPeriod; label: string }[] = [
   { period: "yearly", label: "Yearly" },
 ];
 
-export function BillingToggle() {
+export function BillingToggle({ className }: { className?: string }) {
   const { period, setPeriod } = useBillingPeriod();
 
   return (
-    <div role="group" aria-label="Billing period" className="mt-7 inline-flex gap-1 rounded-full border bg-sidebar p-1">
+    <div role="group" aria-label="Billing period" className={cn("mt-7 inline-flex gap-1 rounded-full border bg-sidebar p-1", className)}>
       {OPTIONS.map((option) => {
         const active = option.period === period;
         return (

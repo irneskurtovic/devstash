@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Star } from "lucide-react";
 
+import { UpgradeNavButton } from "@/components/billing/UpgradeNavButton";
 import { NewCollectionDialog } from "@/components/collections/NewCollectionDialog";
 import { NewItemDialog } from "@/components/items/NewItemDialog";
 import { GlobalSearch } from "@/components/search/GlobalSearch";
@@ -13,6 +14,7 @@ export function TopBar() {
       <SidebarTrigger className="-ml-1 md:hidden" />
       <GlobalSearch />
       <div className="ml-auto flex shrink-0 items-center gap-2">
+        <UpgradeNavButton />
         <Button
           variant="ghost"
           size="icon"
