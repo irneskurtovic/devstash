@@ -1,12 +1,27 @@
-# Current Feature
+# Current Feature: Mobile Overflow Fix
 
 ## Status
 
-Not Started
+In Progress
 
 ## Goals
 
+- App pages (`(app)` layout: dashboard, items, collections, favorites, profile, settings) no longer scroll sideways at 390px (iPhone 12 Pro); the left edge of the page ("Dashboard") is fully visible
+- Top bar search trigger can shrink: add `min-w-0` to `SearchTrigger` (`src/components/search/SearchTrigger.tsx`)
+- Search box gets more room on mobile:
+  - "New Item" button in the top bar is icon-only below `sm` (label in `hidden sm:inline` span, `aria-label` kept), like "New Collection"; other `NewItemDialog` uses (e.g. "Add <Type>" on `/items/[type]`) keep their label
+  - Top bar header gap `gap-2 sm:gap-4` (`src/components/dashboard/TopBar.tsx`)
+  - Search placeholder is "Search…" below `sm`, "Search items and collections..." from `sm` (accessible name unchanged)
+- Main content padding `p-4 sm:p-6` in `src/app/(app)/layout.tsx`
+- Code editor minimap is hidden when the editor is narrower than ~500px, even when the Minimap preference is on (applies in the drawer, edit form and new item form)
+
 ## Notes
+
+- Root cause: the search button is a flex item with the default `min-width: auto`, so it can't shrink below its text (~275px); the header needed ~539px and pushed "New Item" off-screen, widening the whole page.
+- Verified in Playwright (emulated iPhone 12 Pro, 390×844, touch) that `min-w-0` alone removes all page overflow on the app pages, item drawer, New Item dialog, search palette and mobile sidebar. The homepage, sign-in and register were already fine.
+- The MCP Playwright window can't go below ~440px; test at 390px in a separate emulated context (`isMobile`, `hasTouch`) with the signed-in storage state.
+- Out of scope (suggestion #5, skipped for now): page-level scrolling on iOS Safari (inner scroller), stat card label wrapping.
+- No DB, server action or validation changes expected.
 
 ## History
 

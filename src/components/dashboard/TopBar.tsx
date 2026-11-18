@@ -9,10 +9,10 @@ import { SidebarTrigger } from "@/components/ui/sidebar";
 
 export function TopBar() {
   return (
-    <header className="flex h-14 shrink-0 items-center gap-4 border-b px-4">
+    <header className="flex h-14 shrink-0 items-center gap-2 border-b px-4 sm:gap-4">
       <SidebarTrigger className="-ml-1 md:hidden" />
       <GlobalSearch />
-      <div className="ml-auto flex items-center gap-2">
+      <div className="ml-auto flex shrink-0 items-center gap-2">
         <Button
           variant="ghost"
           size="icon"
@@ -22,7 +22,7 @@ export function TopBar() {
           <Star />
         </Button>
         <NewCollectionDialog />
-        <NewItemDialog />
+        <NewItemDialog compactLabel />
       </div>
     </header>
   );
