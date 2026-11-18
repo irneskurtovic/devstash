@@ -1,12 +1,25 @@
-# Current Feature
+# Current Feature: Homepage
 
 ## Status
 
-Not Started
+In Progress
 
 ## Goals
 
+- Replace the placeholder `src/app/page.tsx` with the marketing homepage ported from `prototypes/homepage/` (same sections, copy, layout and animations)
+- Public `/` route, dark theme, metadata "DevStash · Your developer knowledge hub" + prototype description
+- Server components by default; client components only for nav scroll state, scroll reveal, chaos icons animation, AI tags pop-in and the Pro monthly/yearly price toggle
+- Tailwind + shadcn (`buttonVariants` on links, `Badge`), keyframes in `globals.css`, no inline styles, reduced-motion support
+- DRY content as typed data in `src/components/home/home-content.ts`; item type colors/icons from `ITEM_TYPE_STYLES`
+- Nav shows "Go to Dashboard" for signed-in users (`auth()` behind `<Suspense>`), Sign In / Get Started otherwise
+- Correct links: `/sign-in`, `/register`, `/dashboard`, in-page `#features` / `#pricing` / `#ai`; Resources footer column dropped
+- Responsive: stacked hero visual with downward arrow on mobile, single-column grids
+
 ## Notes
+
+- Spec: `context/features/homepage-spec.md`
+- Footer year must not use `new Date()` in a prerendered server component (use `"use cache"` or a client component)
+- No database, server actions or migrations; no component tests
 
 ## History
 
