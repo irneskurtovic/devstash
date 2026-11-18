@@ -3,6 +3,7 @@
 import { auth } from "@/auth";
 import type { z } from "zod";
 
+import { PLAN_MESSAGES } from "@/lib/constants/plan";
 import {
   createCollection as createCollectionRecord,
   deleteCollection as deleteCollectionRecord,
@@ -10,6 +11,9 @@ import {
   setCollectionFavorite as setCollectionFavoriteRecord,
   updateCollection as updateCollectionRecord,
 } from "@/lib/db/collections";
+import { getCurrentItemOwnerId } from "@/lib/db/items";
+import { isProUser } from "@/lib/db/plan";
+import { canCreateCollection } from "@/lib/usage";
 import { firstIssueMessage, firstIssuePerField } from "@/lib/validations/errors";
 import {
   createCollectionSchema,
@@ -53,6 +57,12 @@ export async function createCollection(data: CreateCollectionInput): Promise<Cre
   if (!parsed.success) return invalid(parsed.error);
 
   try {
+    // The plan is the signed-in user's; the limit counts the records' owner (see getCurrentItemOwnerId).
+    const isPro = await isProUser(session.user.id);
+    if (!(await canCreateCollection(await getCurrentItemOwnerId(), isPro))) {
+      return failure(PLAN_MESSAGES.collectionLimit);
+    }
+
     const collection = await createCollectionRecord(parsed.data);
     return { success: true, data: collection, error: null };
   } catch (error) {

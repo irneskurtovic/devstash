@@ -8,6 +8,9 @@ import {
   setCollectionFavorite as setCollectionFavoriteRecord,
   updateCollection as updateCollectionRecord,
 } from "@/lib/db/collections";
+import { getCurrentItemOwnerId } from "@/lib/db/items";
+import { isProUser } from "@/lib/db/plan";
+import { canCreateCollection } from "@/lib/usage";
 import type { CollectionSummary } from "@/types/collection";
 
 import {
@@ -26,6 +29,9 @@ vi.mock("@/lib/db/collections", () => ({
   setCollectionFavorite: vi.fn(),
   updateCollection: vi.fn(),
 }));
+vi.mock("@/lib/db/items", () => ({ getCurrentItemOwnerId: vi.fn() }));
+vi.mock("@/lib/db/plan", () => ({ isProUser: vi.fn() }));
+vi.mock("@/lib/usage", () => ({ canCreateCollection: vi.fn() }));
 
 // auth() is overloaded (also a middleware wrapper); tests only use the session form.
 const mockAuth = auth as unknown as ReturnType<typeof vi.fn<() => Promise<unknown>>>;
@@ -34,6 +40,9 @@ const mockOptions = vi.mocked(getCollectionOptionsRecord);
 const mockUpdate = vi.mocked(updateCollectionRecord);
 const mockDelete = vi.mocked(deleteCollectionRecord);
 const mockSetFavorite = vi.mocked(setCollectionFavoriteRecord);
+const mockOwnerId = vi.mocked(getCurrentItemOwnerId);
+const mockIsPro = vi.mocked(isProUser);
+const mockCanCreate = vi.mocked(canCreateCollection);
 const signedIn = () => mockAuth.mockResolvedValue({ user: { id: "user_1" }, expires: "" });
 
 const created: CollectionSummary = {
@@ -50,6 +59,33 @@ beforeEach(() => {
 });
 
 describe("createCollection action", () => {
+  beforeEach(() => {
+    mockOwnerId.mockResolvedValue("owner_1");
+    mockIsPro.mockResolvedValue(false);
+    mockCanCreate.mockResolvedValue(true);
+  });
+
+  it("rejects new collections once a Free user reaches the limit", async () => {
+    signedIn();
+    mockCanCreate.mockResolvedValue(false);
+    const result = await createCollection({ name: "Fourth" });
+    expect(mockIsPro).toHaveBeenCalledWith("user_1");
+    expect(mockCanCreate).toHaveBeenCalledWith("owner_1", false);
+    expect(result).toMatchObject({
+      success: false,
+      error: "You've reached the Free limit of 3 collections. Upgrade to Pro for unlimited collections.",
+    });
+    expect(mockCreate).not.toHaveBeenCalled();
+  });
+
+  it("passes the Pro plan to the limit check", async () => {
+    signedIn();
+    mockIsPro.mockResolvedValue(true);
+    mockCreate.mockResolvedValue(created);
+    expect((await createCollection({ name: "Fourth" })).success).toBe(true);
+    expect(mockCanCreate).toHaveBeenCalledWith("owner_1", true);
+  });
+
   it("rejects signed-out users without touching the database", async () => {
     mockAuth.mockResolvedValue(null);
     const result = await createCollection({ name: "React Patterns" });

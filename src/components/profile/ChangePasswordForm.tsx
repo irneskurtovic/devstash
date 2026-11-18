@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState, useId, useState, type FormEvent } from "react";
+import { KeyRound } from "lucide-react";
 
 import { changePasswordAction, type ChangePasswordState } from "@/actions/profile";
 import { FieldError } from "@/components/auth/FieldError";
@@ -60,6 +61,7 @@ export function ChangePasswordForm() {
       <div className="space-y-3">
         <FormAlert variant="success" message={state.success ? "Password updated." : null} />
         <Button variant="outline" onClick={() => setOpen(true)}>
+          <KeyRound />
           Change password
         </Button>
       </div>

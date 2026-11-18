@@ -2,7 +2,9 @@ import { NextResponse } from "next/server";
 
 import { auth } from "@/auth";
 import { errorResponse } from "@/lib/api-response";
+import { PLAN_MESSAGES } from "@/lib/constants/plan";
 import { getCurrentItemOwnerId } from "@/lib/db/items";
+import { isProUser } from "@/lib/db/plan";
 import { UPLOAD_CONSTRAINTS, isUploadItemType, uploadContentType, validateUpload } from "@/lib/file-uploads";
 import { buildFileKey, putFile } from "@/lib/r2";
 import { rateLimit, rateLimitMessage, retryAfterSeconds } from "@/lib/rate-limit";
@@ -16,6 +18,16 @@ const MULTIPART_OVERHEAD = 64 * 1024;
 export async function POST(request: Request) {
   const session = await auth();
   if (!session?.user?.id) return errorResponse("Unauthorized", 401);
+
+  // Checked before the rate limit, so Free users' attempts don't use up the quota.
+  let isPro: boolean;
+  try {
+    isPro = await isProUser(session.user.id);
+  } catch (error) {
+    console.error("Loading the user's plan failed", error);
+    return errorResponse("Upload failed. Please try again.", 500);
+  }
+  if (!isPro) return errorResponse(PLAN_MESSAGES.uploadsRequirePro, 403);
 
   const { success: allowed, reset } = await rateLimit("upload", session.user.id);
   if (!allowed) {

@@ -14,8 +14,11 @@ import {
   updateItem as updateItemRecord,
   type UploadedFile,
 } from "@/lib/db/items";
+import { PLAN_MESSAGES } from "@/lib/constants/plan";
+import { isProUser } from "@/lib/db/plan";
 import { isUploadItemType } from "@/lib/file-uploads";
 import { deleteFile, getFileInfo, isOwnedFileKey } from "@/lib/r2";
+import { canCreateItem } from "@/lib/usage";
 import { firstIssueMessage, firstIssuePerField } from "@/lib/validations/errors";
 import {
   createItemSchema,
@@ -81,6 +84,11 @@ export async function createItem(data: CreateItemInput): Promise<CreateItemResul
 
   try {
     const { typeName, fileKey, collectionIds } = parsed.data;
+    // The plan is the signed-in user's; the limit counts the records' owner (see getCurrentItemOwnerId).
+    const isPro = await isProUser(session.user.id);
+    if (isUploadItemType(typeName) && !isPro) return failure(PLAN_MESSAGES.uploadsRequirePro);
+    if (!(await canCreateItem(await getCurrentItemOwnerId(), isPro))) return failure(PLAN_MESSAGES.itemLimit);
+
     if (!(await ownsAllCollections(collectionIds))) {
       return failure(COLLECTIONS_MISSING, { collectionIds: COLLECTIONS_MISSING });
     }

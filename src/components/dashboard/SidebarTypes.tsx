@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 
+import { useIsPro } from "@/components/billing/PlanProvider";
 import { Badge } from "@/components/ui/badge";
 import {
   SidebarGroup,
@@ -19,6 +20,7 @@ import type { SidebarItemType } from "@/types/item";
 
 export function SidebarTypes({ types }: { types: SidebarItemType[] }) {
   const { setOpenMobile } = useSidebar();
+  const isPro = useIsPro();
 
   return (
     <SidebarGroup>
@@ -37,7 +39,7 @@ export function SidebarTypes({ types }: { types: SidebarItemType[] }) {
                 >
                   <Icon className={textClass} />
                   <span>{label}</span>
-                  {type.proOnly && (
+                  {type.proOnly && !isPro && (
                     <Badge
                       variant="outline"
                       className="h-4 rounded-full bg-muted/40 px-1.5 text-[10px] font-semibold tracking-wider text-muted-foreground group-data-[collapsible=icon]:hidden"

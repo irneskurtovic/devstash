@@ -27,6 +27,8 @@ export default {
       if (token.sub) {
         session.user.id = token.sub;
       }
+      // Synced from the database by the jwt callback in `auth.ts` (the proxy keeps the cookie's value).
+      session.user.isPro = token.isPro ?? false;
       return session;
     },
   },

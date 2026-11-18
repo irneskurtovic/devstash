@@ -8,11 +8,12 @@ const updateMany = vi.fn();
 const create = vi.fn();
 const count = vi.fn();
 const findUniqueOrThrow = vi.fn();
+const findUnique = vi.fn();
 const findFirstOrThrow = vi.fn();
 vi.mock("@/lib/prisma", () => ({
   prisma: {
     item: { findFirst, findMany, update, updateMany, deleteMany, create, count },
-    user: { findUniqueOrThrow },
+    user: { findUniqueOrThrow, findUnique },
     itemType: { findFirstOrThrow },
   },
 }));
@@ -26,6 +27,7 @@ const {
   getItemsByType,
   getItemsInCollection,
   getSearchItems,
+  getUsageOwnerId,
   isFileKeyInUse,
   setItemFavorite,
   setItemPinned,
@@ -524,5 +526,18 @@ describe("setItemPinned", () => {
   it("is false when the item is missing or not owned", async () => {
     updateMany.mockReset().mockResolvedValue({ count: 0 });
     await expect(setItemPinned("other_users_item", false)).resolves.toBe(false);
+  });
+});
+
+describe("getUsageOwnerId", () => {
+  it("returns the demo user while data is scoped to it", async () => {
+    findUnique.mockResolvedValueOnce({ id: "demo_1" });
+    await expect(getUsageOwnerId("user_1")).resolves.toBe("demo_1");
+    expect(findUnique).toHaveBeenCalledWith({ where: { email: DEMO_USER_EMAIL }, select: { id: true } });
+  });
+
+  it("falls back to the signed-in user when the demo user doesn't exist", async () => {
+    findUnique.mockResolvedValueOnce(null);
+    await expect(getUsageOwnerId("user_1")).resolves.toBe("user_1");
   });
 });

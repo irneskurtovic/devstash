@@ -188,7 +188,7 @@ export const PRO_PLAN: PricingPlan & { prices: Record<BillingPeriod, PlanPrice> 
     "Export your data (JSON / ZIP)",
     "Priority support",
   ],
-  // No billing yet: Pro signs up like everyone else.
+  // Signed-out href; signed-in users go to /settings (see PricingSection).
   cta: { label: "Go Pro", href: "/register" },
   highlighted: true,
 };
