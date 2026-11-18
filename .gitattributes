@@ -1,0 +1,2 @@
+# Seed files are uploaded byte-for-byte; keep Unix line endings on every checkout.
+prisma/seed-files/** text eol=lf
