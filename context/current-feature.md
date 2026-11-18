@@ -1,12 +1,38 @@
-# Current Feature
+# Current Feature: Demo Showcase
 
 ## Status
 
-Not Started
+In Progress
 
 ## Goals
 
+- Public, read-only routes `/demo`, `/demo/items/[type]`, `/demo/collections` and `/demo/collections/[id]` (outside the proxy matcher, no sign-in needed), reusing the existing pages' components with the demo user's id
+- A `WorkspaceProvider` (`readOnly`, `basePath`) tells shared components to hide create/edit/delete/favorite/pin/upload/settings controls and to build links inside `/demo` (sidebar types and collections, collection cards, pagination, search results)
+- Item drawer, search (Cmd+K), copy and downloads work for guests: `GET /api/items/[id]` and `GET /api/items/[id]/download` allow demo-owned items without a session (signed-in users keep their own scoping)
+- Banner: "You're viewing a read-only demo. Sign up to create your own workspace." with Sign up / Sign in buttons
+- Homepage "See how it works" → `/demo`
+- Server side: mutations already require a session and only touch the session user's own records, so guests (and other users) can't change demo data; tests assert this
+- `npm test` and `npm run build` pass
+
 ## Notes
+
+- Step 4 of `context/features/portfolio-showcase-plan.md` (branch `feature/demo-showcase`); depends on step 1 (per-user data) and step 3 (bioinformatics seed), both done
+- Pages under `src/app/(app)/` currently call `requireUserId()` / `getSessionUserId()` (`src/lib/session.ts`); the demo pages need the demo user's id instead (lookup by `DEMO_USER_EMAIL` from `src/lib/demo-account.ts`, cached per request). If the demo user isn't seeded, show an empty/not-available state rather than crashing
+- `src/app/(app)/layout.tsx` wraps everything in `PlanProvider`, `EditorPreferencesProvider`, `ItemDrawerProvider` and renders `TopBar` (New Item, New Collection, Favorites, Upgrade) and the sidebar user footer; the demo layout needs a read-only variant (no user footer/plan loader, default editor preferences, search kept)
+- `/demo` itself is the dashboard view (stats, recent collections, pinned and recent items); favorites, profile, settings and upgrade have no demo counterpart
+- AI buttons (Suggest Tags, Describe, Explain) stay hidden in `/demo` for now; guest Explain is step 5
+- Download route: guest access must still use the same R2 key scoping (`getItemFile` with the demo user's id) and keep the sandboxed CSP / attachment headers
+- Current homepage link: `src/components/home/HomeHero.tsx` ("See how it works" → `#features`)
+- Proxy matcher in `src/proxy.ts` must not include `/demo`
+- No DB migration
+
+### Implementation decisions
+
+- Shared views instead of copied pages: `DashboardView`, `TypeItemsView`, `CollectionsView`, `CollectionView` and `WorkspaceShell` (`src/components/workspace/`) take a `workspace` kind (`"app"` | `"demo"`); the `(app)` and `demo` route files are thin wrappers
+- `src/lib/workspace.ts` (client-safe): `Workspace`, `getWorkspace`, `workspacePaths` (demo dashboard is `/demo` itself), `workspaceTitle` ("… · DevStash Demo"). `src/lib/workspace-user.ts`: `getDemoUserId` (cached lookup by `DEMO_USER_EMAIL`), `getWorkspaceUserId`, `requireWorkspaceUserId` (404 when the demo isn't seeded; `src/app/demo/not-found.tsx`)
+- Server components get the workspace as a prop; client components read `WorkspaceProvider` / `useWorkspace()` (defaults to the app outside a provider)
+- Item detail and download routes use `loadReadableItem` (`src/lib/item-access.ts`): the session user's item first, else a demo-owned item; anything else is 404 (signed-out requests now get 404 instead of 401). Writes are unchanged and session-scoped
+- Demo layout: no plan, user footer or editor-preference loader (defaults); banner above the top bar; top bar is search only
 
 ## History
 

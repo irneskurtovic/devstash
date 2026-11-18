@@ -476,3 +476,45 @@ describe("toggleItemPin action", () => {
     });
   });
 });
+
+// The /demo showcase is read-only: its items can be read by anyone, but every write is scoped to
+// the session user, so guests (no session) and other users can never change demo-owned items.
+describe("demo-owned items", () => {
+  const demoItemId = "demo_item";
+
+  it("are never written for signed-out guests", async () => {
+    mockAuth.mockResolvedValue(null);
+    const results = await Promise.all([
+      updateItem(demoItemId, input),
+      deleteItem(demoItemId),
+      setItemFavorite(demoItemId, true),
+      toggleItemPin(demoItemId, true),
+    ]);
+    for (const result of results) expect(result).toMatchObject({ success: false, error: "You're not signed in." });
+    expect(mockUpdate).not.toHaveBeenCalled();
+    expect(mockDelete).not.toHaveBeenCalled();
+    expect(mockSetFavorite).not.toHaveBeenCalled();
+    expect(mockSetPinned).not.toHaveBeenCalled();
+  });
+
+  it("are only looked up among another signed-in user's own items, so they're not found", async () => {
+    signedIn();
+    mockUpdate.mockResolvedValue(null);
+    mockDelete.mockResolvedValue(null);
+    mockSetFavorite.mockResolvedValue(false);
+    mockSetPinned.mockResolvedValue(false);
+
+    const results = await Promise.all([
+      updateItem(demoItemId, input),
+      deleteItem(demoItemId),
+      setItemFavorite(demoItemId, true),
+      toggleItemPin(demoItemId, true),
+    ]);
+
+    for (const result of results) expect(result).toMatchObject({ success: false, error: "Item not found." });
+    for (const mock of [mockUpdate, mockDelete, mockSetFavorite, mockSetPinned]) {
+      expect(mock.mock.calls[0][0]).toBe("user_1");
+      expect(mock.mock.calls[0][1]).toBe(demoItemId);
+    }
+  });
+});

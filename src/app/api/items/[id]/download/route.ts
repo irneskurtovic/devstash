@@ -1,18 +1,16 @@
-import { auth } from "@/auth";
 import { errorResponse } from "@/lib/api-response";
 import { getItemFile } from "@/lib/db/items";
 import { contentDisposition } from "@/lib/file-uploads";
+import { loadReadableItem } from "@/lib/item-access";
 import { getFile } from "@/lib/r2";
 
 // Streams an item's file from R2 through the app (same origin, so no bucket CORS setup).
 // ?inline=1 lets image items display in an <img>; everything else downloads as an attachment.
+// Serves the signed-in user's own files, plus demo-owned files for everyone (the public /demo showcase).
 export async function GET(request: Request, ctx: RouteContext<"/api/items/[id]/download">) {
-  const session = await auth();
-  if (!session?.user?.id) return errorResponse("Unauthorized", 401);
-
   const { id } = await ctx.params;
   try {
-    const item = await getItemFile(session.user.id, id);
+    const item = await loadReadableItem(id, getItemFile);
     if (!item) return errorResponse("File not found", 404);
 
     const file = await getFile(item.fileKey);

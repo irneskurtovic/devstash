@@ -15,6 +15,7 @@ import {
   CommandItem,
 } from "@/components/ui/command";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import { useWorkspacePaths } from "@/components/workspace/WorkspaceProvider";
 import { itemTypeSingularLabel } from "@/lib/constants/item-types";
 import { getItemTypeStyle } from "@/lib/item-type-styles";
 import { searchPalette } from "@/lib/search";
@@ -63,6 +64,7 @@ function CollectionResult({ collection }: { collection: SearchCollection }) {
 export function CommandPalette({ data }: CommandPaletteProps) {
   const router = useRouter();
   const { openItem } = useItemDrawer();
+  const paths = useWorkspacePaths();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
 
@@ -105,7 +107,7 @@ export function CommandPalette({ data }: CommandPaletteProps) {
 
   function selectCollection(collection: SearchCollection) {
     handleOpenChange(false);
-    router.push(`/collections/${collection.id}`);
+    router.push(paths.collection(collection.id));
   }
 
   const hasResults = results.items.length > 0 || results.collections.length > 0;

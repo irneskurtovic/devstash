@@ -15,6 +15,7 @@ import {
   SidebarMenuSubItem,
   useSidebar,
 } from "@/components/ui/sidebar";
+import { useWorkspacePaths } from "@/components/workspace/WorkspaceProvider";
 import { getItemTypeStyle } from "@/lib/item-type-styles";
 import { cn } from "@/lib/utils";
 import type { CollectionSummary } from "@/types/collection";
@@ -26,6 +27,7 @@ interface CollectionListProps {
 }
 
 function CollectionList({ label, collections, onNavigate }: CollectionListProps) {
+  const paths = useWorkspacePaths();
   if (collections.length === 0) return null;
 
   return (
@@ -36,7 +38,7 @@ function CollectionList({ label, collections, onNavigate }: CollectionListProps)
       {collections.map((collection) => (
         <SidebarMenuSubItem key={collection.id}>
           <SidebarMenuSubButton
-            render={<Link href={`/collections/${collection.id}`} />}
+            render={<Link href={paths.collection(collection.id)} />}
             onClick={onNavigate}
           >
             {!collection.isFavorite && (
@@ -66,6 +68,7 @@ interface SidebarCollectionsProps {
 export function SidebarCollections({ favorites, recent }: SidebarCollectionsProps) {
   const [open, setOpen] = useState(true);
   const { state, setOpen: setSidebarOpen, setOpenMobile } = useSidebar();
+  const paths = useWorkspacePaths();
   const closeMobile = () => setOpenMobile(false);
 
   // In the icon strip the list is hidden, so clicking expands the sidebar with the list open.
@@ -93,7 +96,7 @@ export function SidebarCollections({ favorites, recent }: SidebarCollectionsProp
               <CollectionList label="Recent" collections={recent} onNavigate={closeMobile} />
               <SidebarMenuSubItem className="pt-1">
                 <SidebarMenuSubButton
-                  render={<Link href="/collections" />}
+                  render={<Link href={paths.collections} />}
                   onClick={closeMobile}
                   className="text-sidebar-foreground/70"
                 >

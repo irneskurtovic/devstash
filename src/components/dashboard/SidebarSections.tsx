@@ -7,7 +7,8 @@ import { SidebarGroup } from "@/components/ui/sidebar";
 import { Skeleton } from "@/components/ui/skeleton";
 import { getSidebarCollections } from "@/lib/db/collections";
 import { getSidebarItemTypes } from "@/lib/db/items";
-import { requireUserId } from "@/lib/session";
+import type { WorkspaceKind } from "@/lib/workspace";
+import { getWorkspaceUserId } from "@/lib/workspace-user";
 
 const SIDEBAR_RECENT_COLLECTIONS_LIMIT = 5;
 
@@ -23,30 +24,39 @@ function MenuSkeleton({ rows }: { rows: number }) {
   );
 }
 
-async function TypesData() {
+interface SectionProps {
+  workspace: WorkspaceKind;
+}
+
+// An unseeded demo has no owner, so its sidebar sections stay empty.
+async function TypesData({ workspace }: SectionProps) {
   await connection();
-  const types = await getSidebarItemTypes(await requireUserId());
+  const userId = await getWorkspaceUserId(workspace);
+  if (!userId) return null;
+  const types = await getSidebarItemTypes(userId);
   return <SidebarTypes types={types} />;
 }
 
-async function CollectionsData() {
+async function CollectionsData({ workspace }: SectionProps) {
   await connection();
-  const { favorites, recent } = await getSidebarCollections(await requireUserId(), SIDEBAR_RECENT_COLLECTIONS_LIMIT);
+  const userId = await getWorkspaceUserId(workspace);
+  if (!userId) return null;
+  const { favorites, recent } = await getSidebarCollections(userId, SIDEBAR_RECENT_COLLECTIONS_LIMIT);
   return <SidebarCollections favorites={favorites} recent={recent} />;
 }
 
-export function SidebarTypesSection() {
+export function SidebarTypesSection({ workspace }: SectionProps) {
   return (
     <Suspense fallback={<MenuSkeleton rows={7} />}>
-      <TypesData />
+      <TypesData workspace={workspace} />
     </Suspense>
   );
 }
 
-export function SidebarCollectionsSection() {
+export function SidebarCollectionsSection({ workspace }: SectionProps) {
   return (
     <Suspense fallback={<MenuSkeleton rows={4} />}>
-      <CollectionsData />
+      <CollectionsData workspace={workspace} />
     </Suspense>
   );
 }
