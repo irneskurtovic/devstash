@@ -1,10 +1,10 @@
 // Seeds system item types, plus (only when SEED_DEMO=true) a demo user with sample collections and items.
-// Never set SEED_DEMO in production: the demo user has a known password.
+// The demo user gets no stored password (any old hash is cleared); the owner signs in with DEMO_ADMIN_PASSWORD.
+// SEED_DEMO wipes and recreates the showcase content, so keep it to development.
 // Idempotent: system types are upserted, and the demo user's content is wiped and recreated on every run.
 // .mts because the generated Prisma Client is ESM and the project is not "type": "module".
 import "dotenv/config";
 import { PrismaNeon } from "@prisma/adapter-neon";
-import bcrypt from "bcryptjs";
 
 import { PrismaClient } from "../src/generated/prisma/client";
 import { SYSTEM_ITEM_TYPES } from "../src/lib/constants/item-types";
@@ -31,8 +31,7 @@ async function seedSystemItemTypes() {
 }
 
 async function seedDemoUser() {
-  const password = await bcrypt.hash(DEMO_USER.password, 12);
-  const data = { name: DEMO_USER.name, password, isPro: DEMO_USER.isPro, emailVerified: new Date() };
+  const data = { name: DEMO_USER.name, password: null, isPro: DEMO_USER.isPro, emailVerified: new Date() };
   const user = await prisma.user.upsert({
     where: { email: DEMO_USER.email },
     create: { email: DEMO_USER.email, ...data },

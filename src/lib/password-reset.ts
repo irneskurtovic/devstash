@@ -1,6 +1,7 @@
 import "server-only";
 
 import { Prisma } from "@/generated/prisma/client";
+import { isDemoEmail } from "@/lib/demo-account";
 import { getAppUrl, sendPasswordResetEmail } from "@/lib/email";
 import { hashPassword } from "@/lib/password";
 import { prisma } from "@/lib/prisma";
@@ -16,16 +17,19 @@ function resetIdentifier(email: string): string {
   return `${PASSWORD_RESET_PREFIX}${email}`;
 }
 
-// Looks up a reset token by its raw value; verification tokens never match.
+// Looks up a reset token by its raw value; verification tokens and demo-account tokens never match.
 async function findResetToken(token: string) {
   const record = await prisma.verificationToken.findUnique({ where: { token: hashToken(token) } });
   if (!record?.identifier.startsWith(PASSWORD_RESET_PREFIX)) return null;
-  return { ...record, email: record.identifier.slice(PASSWORD_RESET_PREFIX.length) };
+  const email = record.identifier.slice(PASSWORD_RESET_PREFIX.length);
+  if (isDemoEmail(email)) return null;
+  return { ...record, email };
 }
 
 // Sends a reset link to credentials accounts only, at most once per cooldown.
-// Silent for unknown or OAuth-only emails so callers can respond identically either way.
+// Silent for unknown, OAuth-only and demo emails so callers can respond identically either way.
 export async function requestPasswordReset(email: string): Promise<void> {
+  if (isDemoEmail(email)) return;
   const user = await prisma.user.findUnique({ where: { email }, select: { name: true, password: true } });
   if (!user?.password) return;
 

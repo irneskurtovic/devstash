@@ -60,6 +60,13 @@ describe("changePasswordAction", () => {
     expect(result.error).toBe("Current password is incorrect");
   });
 
+  it("refuses the demo account", async () => {
+    signedIn();
+    vi.mocked(changePassword).mockResolvedValue("demo-account");
+    const result = await changePasswordAction(idle, validForm());
+    expect(result.error).toBe("The demo account's password can't be changed here.");
+  });
+
   it("returns a generic error when the update throws", async () => {
     signedIn();
     vi.mocked(changePassword).mockRejectedValue(new Error("db down"));
@@ -78,10 +85,19 @@ describe("deleteAccountAction", () => {
 
   it("deletes the session user and signs out", async () => {
     signedIn();
+    vi.mocked(deleteAccount).mockResolvedValue("deleted");
     const result = await deleteAccountAction();
     expect(deleteAccount).toHaveBeenCalledWith("user_1");
     expect(signOut).toHaveBeenCalledWith({ redirectTo: "/sign-in?deleted=1" });
     expect(result.success).toBe(true);
+  });
+
+  it("refuses to delete the demo account and does not sign out", async () => {
+    signedIn();
+    vi.mocked(deleteAccount).mockResolvedValue("demo-account");
+    const result = await deleteAccountAction();
+    expect(result).toEqual({ success: false, data: null, error: "The demo account can't be deleted." });
+    expect(signOut).not.toHaveBeenCalled();
   });
 
   it("does not sign out when deletion fails", async () => {

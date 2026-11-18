@@ -1,5 +1,6 @@
 // Demo data for prisma/seed.mts. Content only — no database access here.
 import type { SYSTEM_ITEM_TYPES } from "../src/lib/constants/item-types";
+import { DEMO_USER_EMAIL } from "../src/lib/demo-account";
 
 type SystemTypeName = (typeof SYSTEM_ITEM_TYPES)[number]["name"];
 
@@ -23,10 +24,10 @@ export interface SeedCollection {
   items: SeedItem[];
 }
 
+// No password: signing in as demo uses DEMO_ADMIN_PASSWORD (see src/lib/credentials.ts).
 export const DEMO_USER = {
-  email: "demo@devstash.io",
+  email: DEMO_USER_EMAIL,
   name: "Demo User",
-  password: "12345678",
   isPro: false,
 };
 

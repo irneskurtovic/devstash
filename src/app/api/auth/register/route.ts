@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 
 import { Prisma } from "@/generated/prisma/client";
 import { errorResponse } from "@/lib/api-response";
+import { isDemoEmail } from "@/lib/demo-account";
 import { hashPassword } from "@/lib/password";
 import { prisma } from "@/lib/prisma";
 import { getClientIp, rateLimit, rateLimitMessage, retryAfterSeconds } from "@/lib/rate-limit";
@@ -29,6 +30,9 @@ export async function POST(request: Request) {
 
   const { name, email, password } = parsed.data;
   const duplicateEmail = () => errorResponse("An account with this email already exists", 409);
+
+  // The demo account is reserved; it already exists, so this is the same answer as any taken email.
+  if (isDemoEmail(email)) return duplicateEmail();
 
   try {
     const existing = await prisma.user.findUnique({ where: { email }, select: { id: true } });
