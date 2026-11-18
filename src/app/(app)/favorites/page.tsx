@@ -3,16 +3,14 @@ import type { Metadata } from "next";
 import { connection } from "next/server";
 import { Star } from "lucide-react";
 
-import { FavoriteCollectionRow } from "@/components/favorites/FavoriteCollectionRow";
-import { FavoriteItemRow } from "@/components/favorites/FavoriteItemRow";
-import { FavoritesSection } from "@/components/favorites/FavoritesSection";
+import { FavoritesList } from "@/components/favorites/FavoritesList";
 import { Skeleton } from "@/components/ui/skeleton";
 import { getFavoriteCollections } from "@/lib/db/collections";
 import { getFavoriteItems } from "@/lib/db/items";
 
 export const metadata: Metadata = { title: "Favorites · DevStash" };
 
-async function FavoritesList() {
+async function FavoritesData() {
   await connection();
   const [items, collections] = await Promise.all([getFavoriteItems(), getFavoriteCollections()]);
 
@@ -26,35 +24,25 @@ async function FavoritesList() {
     );
   }
 
-  return (
-    <div className="space-y-8">
-      <FavoritesSection title="Items" count={items.length} emptyText="No favorite items.">
-        {items.map((item) => (
-          <FavoriteItemRow key={item.id} item={item} />
-        ))}
-      </FavoritesSection>
-      <FavoritesSection title="Collections" count={collections.length} emptyText="No favorite collections.">
-        {collections.map((collection) => (
-          <FavoriteCollectionRow key={collection.id} collection={collection} />
-        ))}
-      </FavoritesSection>
-    </div>
-  );
+  return <FavoritesList items={items} collections={collections} />;
 }
 
 function FavoritesSkeleton() {
   return (
-    <div className="space-y-8">
-      {[6, 3].map((rows, section) => (
-        <div key={section} className="space-y-2">
-          <Skeleton className="ml-3 h-4 w-28" />
-          <div className="space-y-1">
-            {Array.from({ length: rows }, (_, i) => (
-              <Skeleton key={i} className="h-8 w-full" />
-            ))}
+    <div className="space-y-6">
+      <Skeleton className="ml-auto h-7 w-40" />
+      <div className="space-y-8">
+        {[6, 3].map((rows, section) => (
+          <div key={section} className="space-y-2">
+            <Skeleton className="ml-3 h-4 w-28" />
+            <div className="space-y-1">
+              {Array.from({ length: rows }, (_, i) => (
+                <Skeleton key={i} className="h-8 w-full" />
+              ))}
+            </div>
           </div>
-        </div>
-      ))}
+        ))}
+      </div>
     </div>
   );
 }
@@ -67,7 +55,7 @@ export default function FavoritesPage() {
         <p className="mt-1 text-muted-foreground">Your starred items and collections.</p>
       </header>
       <Suspense fallback={<FavoritesSkeleton />}>
-        <FavoritesList />
+        <FavoritesData />
       </Suspense>
     </div>
   );
