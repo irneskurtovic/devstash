@@ -12,20 +12,24 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { getCollection } from "@/lib/db/collections";
 import { getItemsInCollection } from "@/lib/db/items";
 import { parsePageParam } from "@/lib/pagination";
+import { requireUserId } from "@/lib/session";
 
 type CollectionPageProps = PageProps<"/collections/[id]">;
 
 export async function generateMetadata({ params }: CollectionPageProps): Promise<Metadata> {
   await connection();
-  const collection = await getCollection((await params).id);
+  const collection = await getCollection(await requireUserId(), (await params).id);
   return { title: `${collection?.name ?? "Not found"} · DevStash` };
 }
 
 async function CollectionContent({ params, searchParams }: Pick<CollectionPageProps, "params" | "searchParams">) {
   await connection();
-  const [{ id }, { page }] = await Promise.all([params, searchParams]);
+  const [userId, { id }, { page }] = await Promise.all([requireUserId(), params, searchParams]);
   // Items are scoped to the user too, so they can load alongside the ownership check.
-  const [collection, result] = await Promise.all([getCollection(id), getItemsInCollection(id, parsePageParam(page))]);
+  const [collection, result] = await Promise.all([
+    getCollection(userId, id),
+    getItemsInCollection(userId, id, parsePageParam(page)),
+  ]);
   if (!collection) notFound();
 
   const { items, total } = result;

@@ -7,6 +7,7 @@ import { Pagination } from "@/components/shared/Pagination";
 import { Skeleton } from "@/components/ui/skeleton";
 import { getCollectionsPage } from "@/lib/db/collections";
 import { parsePageParam } from "@/lib/pagination";
+import { requireUserId } from "@/lib/session";
 
 export const metadata: Metadata = { title: "Collections · DevStash" };
 
@@ -25,7 +26,8 @@ function CollectionsHeader({ count }: { count?: string }) {
 
 async function AllCollections({ searchParams }: Pick<CollectionsPageProps, "searchParams">) {
   await connection();
-  const result = await getCollectionsPage(parsePageParam((await searchParams).page));
+  const userId = await requireUserId();
+  const result = await getCollectionsPage(userId, parsePageParam((await searchParams).page));
   const { total } = result;
   const count = `${total} ${total === 1 ? "collection" : "collections"}`;
 

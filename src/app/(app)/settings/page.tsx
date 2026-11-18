@@ -12,7 +12,6 @@ import { EditorPreferencesForm } from "@/components/settings/EditorPreferencesFo
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { getEditorPreferences } from "@/lib/db/editor-preferences";
-import { getUsageOwnerId } from "@/lib/db/items";
 import { isProUser } from "@/lib/db/plan";
 import { getProfileUser } from "@/lib/db/profile";
 import { getUserUsage } from "@/lib/usage";
@@ -23,10 +22,10 @@ const ACTION_CARD_CLASS =
   "flex-row flex-wrap items-center justify-between has-[form]:flex-col has-[form]:flex-nowrap has-[form]:items-stretch";
 const ACTION_CARD_HEADER_CLASS = "min-w-60 grow";
 
-// Usage counts the records' owner, the same user the item and collection limits count.
+// The signed-in user's plan and how many items and collections they have.
 async function getBilling(userId: string) {
   const isPro = await isProUser(userId);
-  const usage = await getUserUsage(await getUsageOwnerId(userId), isPro);
+  const usage = await getUserUsage(userId, isPro);
   return { isPro, ...usage };
 }
 

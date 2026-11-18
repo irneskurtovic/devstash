@@ -5,9 +5,8 @@ import { cache } from "react";
 import type { Prisma } from "@/generated/prisma/client";
 import { COLLECTIONS_PER_PAGE } from "@/lib/constants/pagination";
 import { prisma } from "@/lib/prisma";
-import { DEMO_USER_EMAIL, userScope } from "@/lib/db/current-user";
+import { userScope } from "@/lib/db/current-user";
 import { itemTypeSelect } from "@/lib/db/item-types";
-import { getCurrentItemOwnerId } from "@/lib/db/items";
 import { getPageCount, pageOffset } from "@/lib/pagination";
 import type { CreateCollectionData, UpdateCollectionData } from "@/lib/validations/collections";
 import type {
@@ -77,8 +76,8 @@ function toCollectionSummary(collection: CollectionSummaryRow): CollectionSummar
 
 // All collections, most recently used first, with their item types.
 // Cached per request: the dashboard page and the sidebar both need it.
-const getCollectionsByActivity = cache(async (): Promise<CollectionSummary[]> => {
-  const collections = await prisma.collection.findMany({ where: userScope, select: collectionSummarySelect });
+const getCollectionsByActivity = cache(async (userId: string): Promise<CollectionSummary[]> => {
+  const collections = await prisma.collection.findMany({ where: userScope(userId), select: collectionSummarySelect });
 
   return collections
     .map((collection) => ({ collection, activity: lastActivity(collection.items, collection.updatedAt) }))
@@ -89,14 +88,13 @@ const getCollectionsByActivity = cache(async (): Promise<CollectionSummary[]> =>
 // Ids of one page of the current user's collections in activity order (latest item `lastUsedAt`,
 // falling back to the collection's `updatedAt`, as in getCollectionsByActivity), sorted in SQL so
 // only that page is loaded. GREATEST ignores the NULL of collections without used items.
-function findCollectionPageIds(page: number): Promise<{ id: string }[]> {
+function findCollectionPageIds(userId: string, page: number): Promise<{ id: string }[]> {
   return prisma.$queryRaw<{ id: string }[]>`
     SELECT c."id"
     FROM "Collection" c
-    JOIN "User" u ON u."id" = c."userId"
     LEFT JOIN "ItemCollection" ic ON ic."collectionId" = c."id"
     LEFT JOIN "Item" i ON i."id" = ic."itemId"
-    WHERE u."email" = ${DEMO_USER_EMAIL}
+    WHERE c."userId" = ${userId}
     GROUP BY c."id"
     ORDER BY GREATEST(c."updatedAt", MAX(i."lastUsedAt")) DESC, c."id" ASC
     OFFSET ${pageOffset(page, COLLECTIONS_PER_PAGE)}
@@ -106,18 +104,18 @@ function findCollectionPageIds(page: number): Promise<{ id: string }[]> {
 
 // One page of the current user's collections, most recently used first. A page past the end is
 // clamped to the last page (e.g. after deleting its only collection).
-export async function getCollectionsPage(page: number): Promise<PaginatedResult<CollectionSummary>> {
+export async function getCollectionsPage(userId: string, page: number): Promise<PaginatedResult<CollectionSummary>> {
   const [total, pageIds] = await Promise.all([
-    prisma.collection.count({ where: userScope }),
-    findCollectionPageIds(page),
+    prisma.collection.count({ where: userScope(userId) }),
+    findCollectionPageIds(userId, page),
   ]);
   const pageCount = getPageCount(total, COLLECTIONS_PER_PAGE);
   const current = Math.min(page, pageCount);
-  const ids = (current === page ? pageIds : await findCollectionPageIds(current)).map(({ id }) => id);
+  const ids = (current === page ? pageIds : await findCollectionPageIds(userId, current)).map(({ id }) => id);
   if (ids.length === 0) return { items: [], total, page: current, pageCount };
 
   const rows = await prisma.collection.findMany({
-    where: { ...userScope, id: { in: ids } },
+    where: { ...userScope(userId), id: { in: ids } },
     select: collectionSummarySelect,
   });
   const byId = new Map(rows.map((row) => [row.id, row]));
@@ -128,20 +126,20 @@ export async function getCollectionsPage(page: number): Promise<PaginatedResult<
   return { items, total, page: current, pageCount };
 }
 
-export async function getRecentCollections(limit: number): Promise<CollectionSummary[]> {
-  const collections = await getCollectionsByActivity();
+export async function getRecentCollections(userId: string, limit: number): Promise<CollectionSummary[]> {
+  const collections = await getCollectionsByActivity(userId);
   return collections.slice(0, limit);
 }
 
 // Every collection, most recently used first.
-export async function getAllCollections(): Promise<CollectionSummary[]> {
-  return getCollectionsByActivity();
+export async function getAllCollections(userId: string): Promise<CollectionSummary[]> {
+  return getCollectionsByActivity(userId);
 }
 
 // All of the user's favorite collections, most recently favorited (updated) first.
-export async function getFavoriteCollections(): Promise<FavoriteCollection[]> {
+export async function getFavoriteCollections(userId: string): Promise<FavoriteCollection[]> {
   const collections = await prisma.collection.findMany({
-    where: { ...userScope, isFavorite: true },
+    where: { ...userScope(userId), isFavorite: true },
     select: collectionSummarySelect,
     orderBy: [{ updatedAt: "desc" }, { id: "asc" }],
   });
@@ -153,25 +151,24 @@ export async function getFavoriteCollections(): Promise<FavoriteCollection[]> {
 
 // One of the user's collections (header fields only); null if missing or not owned.
 // Cached per request: the page's metadata and content both need it.
-export const getCollection = cache(async (id: string): Promise<CollectionDetail | null> => {
+export const getCollection = cache(async (userId: string, id: string): Promise<CollectionDetail | null> => {
   return prisma.collection.findFirst({
-    where: { ...userScope, id },
+    where: { ...userScope(userId), id },
     select: { id: true, name: true, description: true, isFavorite: true },
   });
 });
 
 // Favorites plus the most recently used non-favorites, both ordered by activity.
-export async function getSidebarCollections(recentLimit: number): Promise<SidebarCollections> {
-  const collections = await getCollectionsByActivity();
+export async function getSidebarCollections(userId: string, recentLimit: number): Promise<SidebarCollections> {
+  const collections = await getCollectionsByActivity(userId);
   return {
     favorites: collections.filter((c) => c.isFavorite),
     recent: collections.filter((c) => !c.isFavorite).slice(0, recentLimit),
   };
 }
 
-// Creates an empty collection for the current user.
-export async function createCollection(data: CreateCollectionData): Promise<CollectionSummary> {
-  const userId = await getCurrentItemOwnerId();
+// Creates an empty collection for the user.
+export async function createCollection(userId: string, data: CreateCollectionData): Promise<CollectionSummary> {
   const collection = await prisma.collection.create({
     data: {
       name: data.name,
@@ -184,9 +181,9 @@ export async function createCollection(data: CreateCollectionData): Promise<Coll
 }
 
 // Updates one of the current user's collections; null if missing or not owned.
-export async function updateCollection(id: string, data: UpdateCollectionData): Promise<CollectionMeta | null> {
+export async function updateCollection(userId: string, id: string, data: UpdateCollectionData): Promise<CollectionMeta | null> {
   const { count } = await prisma.collection.updateMany({
-    where: { ...userScope, id },
+    where: { ...userScope(userId), id },
     data: { name: data.name, description: data.description },
   });
   if (count === 0) return null;
@@ -194,22 +191,22 @@ export async function updateCollection(id: string, data: UpdateCollectionData): 
 }
 
 // Sets the favorite flag on one of the current user's collections; whether a row was updated.
-export async function setCollectionFavorite(id: string, isFavorite: boolean): Promise<boolean> {
-  const { count } = await prisma.collection.updateMany({ where: { ...userScope, id }, data: { isFavorite } });
+export async function setCollectionFavorite(userId: string, id: string, isFavorite: boolean): Promise<boolean> {
+  const { count } = await prisma.collection.updateMany({ where: { ...userScope(userId), id }, data: { isFavorite } });
   return count > 0;
 }
 
 // Deletes one of the current user's collections; whether a row was deleted.
 // Only its ItemCollection links cascade: the items themselves are kept.
-export async function deleteCollection(id: string): Promise<boolean> {
-  const { count } = await prisma.collection.deleteMany({ where: { ...userScope, id } });
+export async function deleteCollection(userId: string, id: string): Promise<boolean> {
+  const { count } = await prisma.collection.deleteMany({ where: { ...userScope(userId), id } });
   return count > 0;
 }
 
 // The current user's collections for pickers, by name. Sorted here because Postgres orders
 // uppercase before lowercase.
-export async function getCollectionOptions(): Promise<CollectionOption[]> {
-  const collections = await prisma.collection.findMany({ where: userScope, select: { id: true, name: true } });
+export async function getCollectionOptions(userId: string): Promise<CollectionOption[]> {
+  const collections = await prisma.collection.findMany({ where: userScope(userId), select: { id: true, name: true } });
   return collections.sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: "base" }));
 }
 
@@ -220,10 +217,10 @@ export async function ownsCollections(userId: string, collectionIds: string[]): 
   return count === collectionIds.length;
 }
 
-export async function getCollectionStats(): Promise<CollectionStats> {
+export async function getCollectionStats(userId: string): Promise<CollectionStats> {
   const [total, favorites] = await Promise.all([
-    prisma.collection.count({ where: userScope }),
-    prisma.collection.count({ where: { ...userScope, isFavorite: true } }),
+    prisma.collection.count({ where: userScope(userId) }),
+    prisma.collection.count({ where: { ...userScope(userId), isFavorite: true } }),
   ]);
   return { total, favorites };
 }

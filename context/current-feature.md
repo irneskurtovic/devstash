@@ -1,12 +1,22 @@
-# Current Feature
+# Current Feature: Per-User Data
 
 ## Status
 
-Not Started
+In Progress
 
 ## Goals
 
+- Every user sees and edits only their own items, collections, tags and files
+- Replace the hard-wired demo-user scoping (`userScope` constant, `getCurrentItemOwnerId`, `getUsageOwnerId`) with the session user everywhere: queries, server actions, API routes (item detail, download, upload), upload keys and usage limits
+- `userScope(userId)` and a shared `requireUserId()` helper; db functions take a `userId`
+- New users start with an empty workspace
+- Tests updated, plus tests that one user cannot read or change another user's records
+
 ## Notes
+
+- Step 1 of 6 in `context/features/portfolio-showcase-plan.md` (public portfolio + read-only `/demo` showcase)
+- No migration
+- The previously loaded AI Prompt Optimizer is saved in `context/features/ai-prompt-optimizer-spec.md`
 
 ## History
 

@@ -4,7 +4,7 @@ import type { Prisma } from "@/generated/prisma/client";
 import { SYSTEM_ITEM_TYPES, editableItemFields, itemTypeSlug, sortBySystemTypeOrder } from "@/lib/constants/item-types";
 import { ITEMS_PER_PAGE } from "@/lib/constants/pagination";
 import { prisma } from "@/lib/prisma";
-import { DEMO_USER_EMAIL, userScope } from "@/lib/db/current-user";
+import { userScope } from "@/lib/db/current-user";
 import { itemTypeSelect } from "@/lib/db/item-types";
 import { itemFileUrl } from "@/lib/items";
 import { getPageCount, pageOffset } from "@/lib/pagination";
@@ -47,9 +47,9 @@ function toItemSummary({ itemType, tags, ...item }: ItemSummaryRow): ItemSummary
   return { ...item, type: itemType, tags: tags.map(({ tag }) => tag.name) };
 }
 
-export async function getPinnedItems(limit: number): Promise<ItemSummary[]> {
+export async function getPinnedItems(userId: string, limit: number): Promise<ItemSummary[]> {
   const items = await prisma.item.findMany({
-    where: { ...userScope, isPinned: true },
+    where: { ...userScope(userId), isPinned: true },
     select: itemSummarySelect,
     orderBy: recencyOrder,
     take: limit,
@@ -57,9 +57,9 @@ export async function getPinnedItems(limit: number): Promise<ItemSummary[]> {
   return items.map(toItemSummary);
 }
 
-export async function getRecentItems(limit: number): Promise<ItemSummary[]> {
+export async function getRecentItems(userId: string, limit: number): Promise<ItemSummary[]> {
   const items = await prisma.item.findMany({
-    where: userScope,
+    where: userScope(userId),
     select: itemSummarySelect,
     orderBy: recencyOrder,
     take: limit,
@@ -87,19 +87,19 @@ async function getItemPage(where: Prisma.ItemWhereInput, page: number): Promise<
 }
 
 // One page of the user's items of one system type.
-export async function getItemsByType(typeName: string, page: number): Promise<PaginatedResult<ItemSummary>> {
-  return getItemPage({ ...userScope, itemType: { name: typeName, isSystem: true } }, page);
+export async function getItemsByType(userId: string, typeName: string, page: number): Promise<PaginatedResult<ItemSummary>> {
+  return getItemPage({ ...userScope(userId), itemType: { name: typeName, isSystem: true } }, page);
 }
 
 // One page of the user's items in one collection.
-export async function getItemsInCollection(collectionId: string, page: number): Promise<PaginatedResult<ItemSummary>> {
-  return getItemPage({ ...userScope, collections: { some: { collectionId } } }, page);
+export async function getItemsInCollection(userId: string, collectionId: string, page: number): Promise<PaginatedResult<ItemSummary>> {
+  return getItemPage({ ...userScope(userId), collections: { some: { collectionId } } }, page);
 }
 
 // All of the user's favorite items, most recently favorited (updated) first.
-export async function getFavoriteItems(): Promise<FavoriteItem[]> {
+export async function getFavoriteItems(userId: string): Promise<FavoriteItem[]> {
   const items = await prisma.item.findMany({
-    where: { ...userScope, isFavorite: true },
+    where: { ...userScope(userId), isFavorite: true },
     select: { ...itemSummarySelect, updatedAt: true },
     orderBy: [{ updatedAt: "desc" }, { id: "asc" }],
   });
@@ -108,9 +108,9 @@ export async function getFavoriteItems(): Promise<FavoriteItem[]> {
 
 // All of the user's items for the command palette, most recently used first, each with a short preview
 // of its content, link URL or file name.
-export async function getSearchItems(): Promise<SearchItem[]> {
+export async function getSearchItems(userId: string): Promise<SearchItem[]> {
   const items = await prisma.item.findMany({
-    where: userScope,
+    where: userScope(userId),
     select: { ...itemSummarySelect, content: true, url: true },
     orderBy: recencyOrder,
   });
@@ -147,9 +147,9 @@ function toItemDetail({ itemType, tags, collections, fileUrl, ...item }: ItemDet
 }
 
 // One of the user's items with everything the item drawer shows; null if missing or not owned.
-export async function getItemDetail(id: string): Promise<ItemDetail | null> {
+export async function getItemDetail(userId: string, id: string): Promise<ItemDetail | null> {
   const item = await prisma.item.findFirst({
-    where: { ...userScope, id },
+    where: { ...userScope(userId), id },
     select: itemDetailSelect,
   });
   return item ? toItemDetail(item) : null;
@@ -163,9 +163,9 @@ export interface ItemFileRef {
 }
 
 // The stored file of one of the user's file/image items; null if missing, not owned or not a file.
-export async function getItemFile(id: string): Promise<ItemFileRef | null> {
+export async function getItemFile(userId: string, id: string): Promise<ItemFileRef | null> {
   const item = await prisma.item.findFirst({
-    where: { ...userScope, id, contentType: "FILE" },
+    where: { ...userScope(userId), id, contentType: "FILE" },
     select: { fileUrl: true, fileName: true, itemType: { select: { name: true } } },
   });
   if (!item?.fileUrl) return null;
@@ -177,19 +177,6 @@ export async function getItemFile(id: string): Promise<ItemFileRef | null> {
 export async function isFileKeyInUse(key: string): Promise<boolean> {
   const item = await prisma.item.findFirst({ where: { fileUrl: key }, select: { id: true } });
   return item !== null;
-}
-
-// Id of the user whose items are being read and written (the demo user until data is scoped by session).
-export async function getCurrentItemOwnerId(): Promise<string> {
-  const user = await prisma.user.findUniqueOrThrow({ where: { email: DEMO_USER_EMAIL }, select: { id: true } });
-  return user.id;
-}
-
-// Whose records the plan limits count for display: the demo user while data is scoped to it, otherwise
-// the signed-in user (e.g. in production, where the demo user isn't seeded), so pages don't break.
-export async function getUsageOwnerId(signedInUserId: string): Promise<string> {
-  const user = await prisma.user.findUnique({ where: { email: DEMO_USER_EMAIL }, select: { id: true } });
-  return user?.id ?? signedInUserId;
 }
 
 // Tag links for an item owned by userId: existing tags are reused, missing ones created.
@@ -215,16 +202,13 @@ export interface UploadedFile {
   fileSize: number;
 }
 
-// Creates an item of a system type for the current user. Only the type's own fields are stored;
+// Creates an item of a system type for the user. Only the type's own fields are stored;
 // `file` (already uploaded to R2) is stored for file and image items.
-export async function createItem(data: CreateItemData, file?: UploadedFile): Promise<ItemDetail> {
-  const [userId, itemType] = await Promise.all([
-    getCurrentItemOwnerId(),
-    prisma.itemType.findFirstOrThrow({
-      where: { name: data.typeName, isSystem: true },
-      select: { id: true, contentType: true },
-    }),
-  ]);
+export async function createItem(userId: string, data: CreateItemData, file?: UploadedFile): Promise<ItemDetail> {
+  const itemType = await prisma.itemType.findFirstOrThrow({
+    where: { name: data.typeName, isSystem: true },
+    select: { id: true, contentType: true },
+  });
   const fields = editableItemFields(data.typeName);
 
   const item = await prisma.item.create({
@@ -250,14 +234,13 @@ export async function createItem(data: CreateItemData, file?: UploadedFile): Pro
 // Updates one of the user's items and replaces its tags and collections; null if missing or not owned.
 // Type-specific fields are only written when the item's type has them. Collection links that stay
 // keep their `addedAt`.
-export async function updateItem(id: string, data: UpdateItemData): Promise<ItemDetail | null> {
+export async function updateItem(userId: string, id: string, data: UpdateItemData): Promise<ItemDetail | null> {
   const existing = await prisma.item.findFirst({
-    where: { ...userScope, id },
-    select: { userId: true, itemType: { select: { name: true } }, collections: { select: { collectionId: true } } },
+    where: { ...userScope(userId), id },
+    select: { itemType: { select: { name: true } }, collections: { select: { collectionId: true } } },
   });
   if (!existing) return null;
 
-  const { userId } = existing;
   const fields = editableItemFields(existing.itemType.name);
   const linked = new Set(existing.collections.map(({ collectionId }) => collectionId));
   const added = data.collectionIds.filter((collectionId) => !linked.has(collectionId));
@@ -282,35 +265,35 @@ export async function updateItem(id: string, data: UpdateItemData): Promise<Item
 }
 
 // Sets the favorite flag on one of the current user's items; whether a row was updated.
-export async function setItemFavorite(id: string, isFavorite: boolean): Promise<boolean> {
-  const { count } = await prisma.item.updateMany({ where: { ...userScope, id }, data: { isFavorite } });
+export async function setItemFavorite(userId: string, id: string, isFavorite: boolean): Promise<boolean> {
+  const { count } = await prisma.item.updateMany({ where: { ...userScope(userId), id }, data: { isFavorite } });
   return count > 0;
 }
 
 // Sets the pinned flag on one of the current user's items; whether a row was updated.
-export async function setItemPinned(id: string, isPinned: boolean): Promise<boolean> {
-  const { count } = await prisma.item.updateMany({ where: { ...userScope, id }, data: { isPinned } });
+export async function setItemPinned(userId: string, id: string, isPinned: boolean): Promise<boolean> {
+  const { count } = await prisma.item.updateMany({ where: { ...userScope(userId), id }, data: { isPinned } });
   return count > 0;
 }
 
 // Deletes the item only if the current user owns it; collection and tag links cascade.
 // Returns null when no matching item exists, otherwise the R2 key of its file (if any) to clean up.
-export async function deleteItem(id: string): Promise<{ fileKey: string | null } | null> {
+export async function deleteItem(userId: string, id: string): Promise<{ fileKey: string | null } | null> {
   const item = await prisma.item.findFirst({
-    where: { ...userScope, id },
+    where: { ...userScope(userId), id },
     select: { contentType: true, fileUrl: true },
   });
   if (!item) return null;
 
-  const { count } = await prisma.item.deleteMany({ where: { ...userScope, id } });
+  const { count } = await prisma.item.deleteMany({ where: { ...userScope(userId), id } });
   if (count === 0) return null;
   return { fileKey: item.contentType === "FILE" ? item.fileUrl : null };
 }
 
-export async function getItemStats(): Promise<ItemStats> {
+export async function getItemStats(userId: string): Promise<ItemStats> {
   const [total, favorites] = await Promise.all([
-    prisma.item.count({ where: userScope }),
-    prisma.item.count({ where: { ...userScope, isFavorite: true } }),
+    prisma.item.count({ where: userScope(userId) }),
+    prisma.item.count({ where: { ...userScope(userId), isFavorite: true } }),
   ]);
   return { total, favorites };
 }
@@ -320,12 +303,12 @@ const PRO_TYPE_NAMES: ReadonlySet<string> = new Set(
 );
 
 // System item types in their canonical order, with the user's item count for each.
-export async function getSidebarItemTypes(): Promise<SidebarItemType[]> {
+export async function getSidebarItemTypes(userId: string): Promise<SidebarItemType[]> {
   const types = await prisma.itemType.findMany({
     where: { isSystem: true },
     select: {
       ...itemTypeSelect,
-      _count: { select: { items: { where: userScope } } },
+      _count: { select: { items: { where: userScope(userId) } } },
     },
   });
 

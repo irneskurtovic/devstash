@@ -12,7 +12,7 @@ export async function GET(_request: Request, ctx: RouteContext<"/api/items/[id]"
 
   const { id } = await ctx.params;
   try {
-    const item = await getItemDetail(id);
+    const item = await getItemDetail(session.user.id, id);
     if (!item) {
       return errorResponse("Item not found", 404);
     }

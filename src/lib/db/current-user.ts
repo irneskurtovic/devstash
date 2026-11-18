@@ -1,5 +1,5 @@
-// Temporary until auth is in place: the dashboard shows the seeded demo user's data.
-export const DEMO_USER_EMAIL = "demo@devstash.io";
-
-// `where` filter for records owned by the current user (items, collections).
-export const userScope = { user: { email: DEMO_USER_EMAIL } };
+// `where` filter for records owned by one user (items, collections). Every query takes the signed-in
+// user's id from the session; ids sent by the browser are never trusted for ownership.
+export function userScope(userId: string) {
+  return { userId };
+}
