@@ -1,12 +1,29 @@
-# Current Feature
+# Current Feature: AI Auto-Tagging
 
 ## Status
 
-Not Started
+In Progress
 
 ## Goals
 
+- OpenAI client utility `src/lib/ai/openai.ts` (`server-only`, standard `openai` SDK) with `AI_MODEL` from `process.env.OPENAI_MODEL`, default `gpt-6-luna`; model name never hardcoded elsewhere
+- `generateAutoTags` server action: `auth()` → Pro (`isProUser`, from DB) → Zod validation → rate limit → OpenAI call; `{ success, data, error }`
+- AI rate limits in `src/lib/rate-limit.ts`: `aiTags` 10/hour per user + shared AI daily cap 40/day per user; fail closed in production, fail open only in development
+- "Suggest Tags" button (Sparkles, ghost) near the tags input in `NewItemForm` and the drawer's `ItemEditForm`; hidden for Free users via `useIsPro()`
+- Suggestions (3–5 freeform tags) shown as badges with accept (check) / reject (X) per tag; accepted tags added to the item's tag list
+- Content truncated to 2,000 chars before the API call
+- Model output parsed (both `{"tags": [...]}` and `[...]`), validated with Zod, then trimmed, lowercased, deduped, 50-char limit; tags the item already has dropped
+- Errors via toast (Pro gating, rate limit, AI service errors); daily cap message "Today's AI limit is used up. Try again tomorrow."; parse/validation failure "Couldn't generate tag suggestions for this item."; raw OpenAI errors logged, never returned
+- Unit tests for the server action with OpenAI mocked (no real API calls)
+
 ## Notes
+
+- Spec: `context/features/ai-auto-tag-spec.md`; architecture in `docs/ai-integration-plan.md`
+- Responses API, not Chat Completions: `client.responses.create({ model: AI_MODEL, reasoning: { effort: "none" }, store: false, max_output_tokens: 200, instructions, input, text: { format: { type: "json_object" } } })`, read `response.output_text`. Always set `reasoning.effort: "none"` (Luna defaults to medium); `max_output_tokens` includes reasoning tokens, raise slightly if responses come back `incomplete`
+- First AI feature, so it establishes the OpenAI foundation (client, action pattern, rate limit config) for later AI features
+- OpenAI Free tier for gpt-6-luna: 10 RPM, 50 requests/day shared across the account, 60k TPM. Local browser testing uses the same quota as the live demo — test sparingly
+- `OPENAI_API_KEY` already in `.env` and hosting secrets; optional `OPENAI_MODEL` override
+- Client plan state is display only (`useIsPro()` / `usePlanLoaded()`); the server check reads the DB so Free users never consume rate limit
 
 ## History
 

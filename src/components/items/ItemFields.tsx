@@ -1,11 +1,13 @@
 "use client";
 
+import { AiTagSuggestions } from "@/components/items/AiTagSuggestions";
 import { CodeEditor } from "@/components/items/CodeEditor";
 import { ItemFormField as Field } from "@/components/items/ItemFormField";
 import { MarkdownEditor } from "@/components/items/MarkdownEditor";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { editableItemFields, usesCodeEditor } from "@/lib/constants/item-types";
+import { appendTag } from "@/lib/tags";
 
 // Raw form values; tags are the comma-separated text as typed.
 export interface ItemFieldValues {
@@ -93,6 +95,11 @@ export function ItemFields({ typeName, values, onChange, errors, formId, autoFoc
       <Field id={fieldId("tags")} label="Tags" error={errors.tags}>
         <Input {...inputProps("tags")} placeholder="react, hooks, auth" />
         <p className="text-xs text-muted-foreground">Separate tags with commas.</p>
+        <AiTagSuggestions
+          typeName={typeName}
+          values={values}
+          onAccept={(tag) => onChange("tags", appendTag(values.tags, tag))}
+        />
       </Field>
     </>
   );

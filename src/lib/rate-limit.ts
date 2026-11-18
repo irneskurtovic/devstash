@@ -5,6 +5,8 @@ import { Redis } from "@upstash/redis";
 
 export interface RateLimitResult {
   success: boolean;
+  // True when the request was refused because the limiter couldn't be checked (fail-closed rules).
+  unavailable?: boolean;
   remaining: number;
   // Unix timestamp (ms) when the window resets.
   reset: number;
@@ -22,6 +24,9 @@ const RULES = {
   resetPassword: { limit: 5, window: "15 m" },
   resendVerification: { limit: 3, window: "15 m" },
   upload: { limit: 20, window: "10 m" },
+  aiTags: { limit: 10, window: "1 h" },
+  // Shared by every AI feature and keyed globally, to stay under the OpenAI account's 50 requests/day.
+  aiDaily: { limit: 40, window: "1 d" },
 } satisfies Record<string, RateLimitRule>;
 
 export type RateLimitName = keyof typeof RULES;
@@ -60,16 +65,30 @@ function allowed(): RateLimitResult {
   return { success: true, remaining: -1, reset: 0 };
 }
 
-/** Counts one attempt. Fails open: allows the request if Upstash is missing or unavailable. */
-export async function rateLimit(name: RateLimitName, key: string): Promise<RateLimitResult> {
+function unavailable(): RateLimitResult {
+  return { success: false, unavailable: true, remaining: 0, reset: 0 };
+}
+
+interface RateLimitOptions {
+  // Refuse the request when Upstash is missing or fails, in production only (each AI call costs money).
+  failClosed?: boolean;
+}
+
+/** Counts one attempt. Fails open (allows the request) if Upstash is missing or unavailable, unless `failClosed`. */
+export async function rateLimit(
+  name: RateLimitName,
+  key: string,
+  { failClosed = false }: RateLimitOptions = {},
+): Promise<RateLimitResult> {
+  const closed = failClosed && process.env.NODE_ENV === "production";
   const limiter = getLimiter(name);
-  if (!limiter) return allowed();
+  if (!limiter) return closed ? unavailable() : allowed();
   try {
     const { success, remaining, reset } = await limiter.limit(key);
     return { success, remaining, reset };
   } catch (error) {
-    console.error(`Rate limit check "${name}" failed; allowing request`, error);
-    return allowed();
+    console.error(`Rate limit check "${name}" failed; ${closed ? "refusing" : "allowing"} request`, error);
+    return closed ? unavailable() : allowed();
   }
 }
 

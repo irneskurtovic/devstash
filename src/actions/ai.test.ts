@@ -1,0 +1,137 @@
+import OpenAI from "openai";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import { auth } from "@/auth";
+import { getOpenAI } from "@/lib/ai/openai";
+import { isProUser } from "@/lib/db/plan";
+import { rateLimit, type RateLimitResult } from "@/lib/rate-limit";
+
+import { generateAutoTags } from "./ai";
+
+vi.mock("@/auth", () => ({ auth: vi.fn() }));
+vi.mock("@/lib/db/plan", () => ({ isProUser: vi.fn() }));
+vi.mock("@/lib/ai/openai", () => ({ AI_MODEL: "test-model", getOpenAI: vi.fn() }));
+vi.mock("@/lib/rate-limit", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/rate-limit")>()),
+  rateLimit: vi.fn(),
+}));
+
+const mockAuth = auth as unknown as ReturnType<typeof vi.fn<() => Promise<unknown>>>;
+const mockIsPro = vi.mocked(isProUser);
+const mockRateLimit = vi.mocked(rateLimit);
+const mockCreate = vi.fn();
+const signedIn = () => mockAuth.mockResolvedValue({ user: { id: "user_1" }, expires: "" });
+
+const ok: RateLimitResult = { success: true, remaining: 5, reset: 0 };
+const input = { typeName: "snippet", title: "useDebounce hook", content: "const x = 1;", tags: ["react"] };
+const reply = (output_text: string, status = "completed") => ({ status, output_text, incomplete_details: null });
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  signedIn();
+  mockIsPro.mockResolvedValue(true);
+  mockRateLimit.mockResolvedValue(ok);
+  mockCreate.mockResolvedValue(reply('{"tags": ["React", "hooks", "debounce"]}'));
+  vi.mocked(getOpenAI).mockReturnValue({ responses: { create: mockCreate } } as unknown as OpenAI);
+});
+
+describe("generateAutoTags", () => {
+  it("returns cleaned suggestions without the item's existing tags", async () => {
+    const result = await generateAutoTags(input);
+
+    expect(result).toEqual({ success: true, data: ["hooks", "debounce"], error: null });
+    expect(mockRateLimit).toHaveBeenNthCalledWith(1, "aiTags", "user_1", { failClosed: true });
+    expect(mockRateLimit).toHaveBeenNthCalledWith(2, "aiDaily", "global", { failClosed: true });
+    expect(mockCreate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        model: "test-model",
+        reasoning: { effort: "none" },
+        store: false,
+        max_output_tokens: 200,
+        text: { format: { type: "json_object" } },
+      }),
+    );
+  });
+
+  it("sends at most 2,000 characters of content", async () => {
+    await generateAutoTags({ ...input, content: "y".repeat(5_000) });
+    const prompt = mockCreate.mock.calls[0][0].input as string;
+    expect(prompt).toContain("y".repeat(2_000));
+    expect(prompt).not.toContain("y".repeat(2_001));
+  });
+
+  it("rejects signed-out users", async () => {
+    mockAuth.mockResolvedValue(null);
+    expect(await generateAutoTags(input)).toMatchObject({ success: false, error: "You're not signed in." });
+    expect(mockIsPro).not.toHaveBeenCalled();
+  });
+
+  it("rejects Free users before rate limiting or calling OpenAI", async () => {
+    mockIsPro.mockResolvedValue(false);
+    const result = await generateAutoTags(input);
+    expect(result).toMatchObject({ success: false, code: "pro_required", error: "AI features require Pro." });
+    expect(mockRateLimit).not.toHaveBeenCalled();
+    expect(mockCreate).not.toHaveBeenCalled();
+  });
+
+  it("validates input before rate limiting", async () => {
+    const result = await generateAutoTags({ ...input, title: "  " });
+    expect(result).toMatchObject({ success: false, error: "Add a title first" });
+    expect(mockRateLimit).not.toHaveBeenCalled();
+  });
+
+  it("returns the per-user limit message without using the daily cap", async () => {
+    mockRateLimit.mockResolvedValueOnce({ success: false, remaining: 0, reset: Date.now() + 60_000 });
+    const result = await generateAutoTags(input);
+    expect(result).toMatchObject({ success: false, code: "rate_limited" });
+    expect(result.error).toMatch(/^Too many attempts/);
+    expect(mockRateLimit).toHaveBeenCalledTimes(1);
+    expect(mockCreate).not.toHaveBeenCalled();
+  });
+
+  it("returns the daily cap message", async () => {
+    mockRateLimit.mockResolvedValueOnce(ok).mockResolvedValueOnce({ success: false, remaining: 0, reset: 0 });
+    expect(await generateAutoTags(input)).toMatchObject({
+      success: false,
+      code: "daily_limit",
+      error: "Today's AI limit is used up. Try again tomorrow.",
+    });
+    expect(mockCreate).not.toHaveBeenCalled();
+  });
+
+  it("refuses when the rate limiter is unavailable", async () => {
+    mockRateLimit.mockResolvedValueOnce({ success: false, unavailable: true, remaining: 0, reset: 0 });
+    expect(await generateAutoTags(input)).toMatchObject({ success: false, code: "unavailable" });
+    expect(mockCreate).not.toHaveBeenCalled();
+  });
+
+  it("fails when the model reply can't be parsed or is incomplete", async () => {
+    const noTags = { success: false, error: "Couldn't generate tag suggestions for this item." };
+    mockCreate.mockResolvedValueOnce(reply("not json"));
+    expect(await generateAutoTags(input)).toMatchObject(noTags);
+    mockCreate.mockResolvedValueOnce(reply('{"tags": ["a"', "incomplete"));
+    expect(await generateAutoTags(input)).toMatchObject(noTags);
+  });
+
+  it("maps OpenAI errors to friendly messages", async () => {
+    mockCreate.mockRejectedValueOnce(new OpenAI.RateLimitError(429, undefined, "quota exceeded sk-secret", new Headers()));
+    const busy = await generateAutoTags(input);
+    expect(busy.error).toBe("AI is busy right now. Please try again in a minute.");
+
+    mockCreate.mockRejectedValueOnce(new OpenAI.APIError(500, undefined, "internal details", new Headers()));
+    const failed = await generateAutoTags(input);
+    expect(failed.error).toBe("The AI service had a problem. Please try again.");
+    expect(failed.error).not.toContain("internal");
+  });
+
+  it("reports AI as unavailable when the client can't be created", async () => {
+    vi.mocked(getOpenAI).mockImplementation(() => {
+      throw new Error("OPENAI_API_KEY is not set.");
+    });
+    expect(await generateAutoTags(input)).toMatchObject({
+      success: false,
+      error: "AI features are temporarily unavailable. Please try again later.",
+    });
+  });
+});
