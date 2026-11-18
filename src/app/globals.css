@@ -117,6 +117,30 @@
     --sidebar-ring: oklch(0.556 0 0);
 }
 
+/* Marketing homepage (src/components/home). */
+@theme {
+    --animate-arrow-pulse: arrow-pulse 2s ease-in-out infinite;
+
+    @keyframes arrow-pulse {
+        0%,
+        100% {
+            transform: scale(1);
+            box-shadow: 0 0 0 0 rgb(99 102 241 / 0.55);
+        }
+        50% {
+            transform: scale(1.08);
+            box-shadow: 0 0 0 14px rgb(99 102 241 / 0);
+        }
+    }
+}
+
+/* Smooth in-page anchor scrolling, on the homepage only. */
+@media (prefers-reduced-motion: no-preference) {
+    html:has([data-home-page]) {
+        scroll-behavior: smooth;
+    }
+}
+
 @layer base {
   * {
     @apply border-border outline-ring/50;
