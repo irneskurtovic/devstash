@@ -1,12 +1,29 @@
-# Current Feature
+# Current Feature: Favorites Sorting
 
 ## Status
 
-Not Started
+Complete
 
 ## Goals
 
+- `/favorites` has a sort control (compact shadcn `Select` or segmented toggle, matching the page's terminal style) with three options: **Date** (default), **Name**, **Type**
+- Sorting is client-side only: data still loads once on the server via `getFavoriteItems()` / `getFavoriteCollections()`; no new queries, server actions or URL params
+- **Date**: most recently favorited first (`favoritedAt` desc, current server order)
+- **Name**: alphabetical A–Z, case-insensitive (`localeCompare` with `sensitivity: "base"`); items by title, collections by name
+- **Type**: items grouped by system type in `SYSTEM_ITEM_TYPES` order (snippet → image) via the existing `sortBySystemTypeOrder` / type order helpers, then by name within a type; collections by their dominant item type (first of `types`), empty collections last, then by name
+- One control sorts both sections (Items and Collections); counts and empty states unchanged
+- Ties fall back to a stable secondary order (name, then id) so the list never jumps
+- Pure sort helpers in `src/lib/favorites-sort.ts` (e.g. `sortFavoriteItems(items, sort)` / `sortFavoriteCollections(collections, sort)`, `FAVORITES_SORT_OPTIONS`, `FavoritesSort` type) with unit tests
+- Page stays a server component; a small client component (e.g. `FavoritesList` in `src/components/favorites/`) receives the loaded data, holds the sort state and renders the sections/rows
+- Sort control keyboard accessible with a visible label (e.g. "Sort by"); works on mobile
+
 ## Notes
+
+- Favoriting/unfavoriting elsewhere triggers `router.refresh()`; the client list should re-sort the new props without losing the chosen sort.
+- `favoritedAt` is the record's `updatedAt` (no dedicated field), so "Date" reflects last change, as on the current page.
+- Dates arrive as `Date` objects from the server component props (serialized by RSC), so compare with `getTime()`.
+- Persisting the chosen sort (URL or localStorage) is out of scope unless requested.
+- No DB changes, no migration.
 
 ## History
 
