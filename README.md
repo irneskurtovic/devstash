@@ -1,36 +1,79 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# DevStash
 
-## Getting Started
+A searchable knowledge hub for developers: snippets, commands, prompts, notes, links, files and images in one place, organized into collections.
 
-First, run the development server:
+### 🔗 [Live demo](https://devstash1-sandy.vercel.app/demo) · no sign-up needed
+
+![DevStash dashboard](docs/screenshot-dashboard.png)
+
+## 🧬 Bioinformatics showcase
+
+The demo walks through a typical **NGS pipeline**, from raw reads to variants:
+
+| | |
+| --- | --- |
+| **Pipeline** | `fastqc` → `fastp` → `bwa mem` → `samtools` → `bcftools` |
+| **More tools** | `multiqc`, `bedtools`, `seqkit`, `mamba` / Bioconda |
+| **Python** | Biopython, pysam, pandas, matplotlib |
+| **Files** | example FASTA, FASTQ, VCF and BED |
+
+Guests can browse, copy, download and try **AI Explain**, read-only.
+
+## Features
+
+- **7 item types**: snippets, commands, prompts, notes, links, files and images
+- **Collections, favorites, pins and tags**, with full-text search (`Ctrl/Cmd + K`)
+- **Code and Markdown editors** (Monaco) with configurable editor settings
+- **File and image uploads** to Cloudflare R2, with an image gallery
+- **AI features** (OpenAI): suggest tags, generate descriptions, explain code
+- **Free / Pro plans** with usage limits and server-side feature gating
+- **Auth**: email/password and GitHub sign-in, email verification, password reset
+- **Per-user workspaces**: every user only sees and edits their own data
+- **Read-only public demo** at `/demo`, protected on the server
+- **Responsive** layout for desktop and mobile
+
+## Tech stack
+
+| Area | Tools |
+| --- | --- |
+| Framework | Next.js (App Router), React, TypeScript |
+| UI | Tailwind CSS, shadcn/ui, Monaco Editor, react-markdown |
+| Database | PostgreSQL (Neon), Prisma |
+| Auth | Auth.js (credentials + GitHub OAuth) |
+| Storage | Cloudflare R2 |
+| Rate limiting | Upstash Redis |
+| Email | Resend |
+| AI | OpenAI API |
+| Validation | Zod |
+| Testing | Vitest |
+| Hosting | Vercel |
+
+## Demo notes
+
+- **Payments are mocked.** The Pro plan is a demo toggle with no real payments. The billing logic is isolated, so a payment provider like Stripe could be added later.
+- AI requests are rate-limited (per hour and per day) to stay within the free API tier.
+
+## Getting started
 
 ```bash
+git clone https://github.com/irneskurtovic/devstash.git
+cd devstash
+npm install
+cp .env.example .env   # fill in your own values
+npx prisma migrate dev
+SEED_DEMO=true npx prisma db seed   # optional: demo data
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open [http://localhost:3000](http://localhost:3000).
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+All required environment variables are listed in `.env.example`.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Scripts
 
-## Learn More
-
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+| Command | What it does |
+| --- | --- |
+| `npm run dev` | Start the dev server |
+| `npm run build` | Production build |
+| `npm test` | Run the tests |
+| `npm run lint` | Lint the code |
