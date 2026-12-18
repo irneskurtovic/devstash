@@ -2,11 +2,11 @@
 
 A searchable knowledge hub for developers: snippets, commands, prompts, notes, links, files and images in one place, organized into collections.
 
-### 🔗 [Live demo](https://devstash1-sandy.vercel.app/demo) · no sign-up needed
+### [Live demo](https://devstash1-sandy.vercel.app/demo) · no sign-up needed
 
 ![DevStash dashboard](docs/screenshot-dashboard.png)
 
-## 🧬 Bioinformatics showcase
+## Bioinformatics showcase
 
 The demo walks through a typical **NGS pipeline**, from raw reads to variants:
 
